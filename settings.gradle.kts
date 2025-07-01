@@ -17,11 +17,8 @@ dependencyResolutionManagement {
         google()
         mavenCentral()
     }
-    versionCatalogs {
-        libs {
-            from(files("gradle/libs.versions.toml"))
-        }
-    }
 }
-rootProject.name = "lori"
+
+rootProject.name = "android_app"
 include(":app")
+ 

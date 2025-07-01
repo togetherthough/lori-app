@@ -1,0 +1,390 @@
+import 'package:flutter/material.dart';
+import 'package:lori/app/presentation/core/theme/app_colors.dart';
+import 'package:lori/app/presentation/widgets/emergency_type_option.dart';
+
+class EmergencyReportScreen extends StatefulWidget {
+  const EmergencyReportScreen({super.key});
+
+  @override
+  State<EmergencyReportScreen> createState() => _EmergencyReportScreenState();
+}
+
+class _EmergencyReportScreenState extends State<EmergencyReportScreen> {
+  final TextEditingController _locationController = TextEditingController();
+  final TextEditingController _timeController = TextEditingController();
+  final TextEditingController _descriptionController = TextEditingController();
+  
+  String _selectedEmergencyType = '';
+  String _selectedPersonRole = '';
+
+  @override
+  void dispose() {
+    _locationController.dispose();
+    _timeController.dispose();
+    _descriptionController.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('Report Emergency'),
+        leading: IconButton(
+          icon: const Icon(Icons.arrow_back),
+          onPressed: () => Navigator.pop(context),
+        ),
+      ),
+      body: SingleChildScrollView(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            // General Details section
+            Padding(
+              padding: const EdgeInsets.all(16.0),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Text(
+                    'General Details',
+                    style: TextStyle(
+                      fontSize: 18,
+                      fontWeight: FontWeight.bold,
+                      color: AppColors.mainText,
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+                  
+                  // Emergency Type grid
+                  const Text(
+                    'Emergency Type',
+                    style: TextStyle(
+                      fontSize: 14,
+                      color: AppColors.secondaryText,
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  
+                  // Emergency type options in a grid
+                  GridView.count(
+                    shrinkWrap: true,
+                    physics: const NeverScrollableScrollPhysics(),
+                    crossAxisCount: 3,
+                    childAspectRatio: 1.2,
+                    mainAxisSpacing: 12,
+                    crossAxisSpacing: 12,
+                    children: [
+                      EmergencyTypeOption(
+                        icon: Icons.local_fire_department,
+                        label: 'Fire',
+                        isSelected: _selectedEmergencyType == 'Fire',
+                        onTap: () => _selectEmergencyType('Fire'),
+                      ),
+                      EmergencyTypeOption(
+                        icon: Icons.medical_services,
+                        label: 'Medical',
+                        isSelected: _selectedEmergencyType == 'Medical',
+                        onTap: () => _selectEmergencyType('Medical'),
+                      ),
+                      EmergencyTypeOption(
+                        icon: Icons.security,
+                        label: 'Crime',
+                        isSelected: _selectedEmergencyType == 'Crime',
+                        onTap: () => _selectEmergencyType('Crime'),
+                      ),
+                      EmergencyTypeOption(
+                        icon: Icons.car_crash,
+                        label: 'Crash',
+                        isSelected: _selectedEmergencyType == 'Crash',
+                        onTap: () => _selectEmergencyType('Crash'),
+                      ),
+                      EmergencyTypeOption(
+                        icon: Icons.warning_amber,
+                        label: 'Other',
+                        isSelected: _selectedEmergencyType == 'Other',
+                        onTap: () => _selectEmergencyType('Other'),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+
+            const Divider(color: AppColors.divider),
+
+            // Location Details section
+            Padding(
+              padding: const EdgeInsets.all(16.0),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Text(
+                    'Location Details',
+                    style: TextStyle(
+                      fontSize: 18,
+                      fontWeight: FontWeight.bold,
+                      color: AppColors.mainText,
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+                  
+                  TextField(
+                    controller: _locationController,
+                    decoration: const InputDecoration(
+                      hintText: 'e.g., 123 Main St, Apt 4B',
+                      prefixIcon: Icon(Icons.location_on_outlined),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+
+            const Divider(color: AppColors.divider),
+
+            // Time of Event section
+            Padding(
+              padding: const EdgeInsets.all(16.0),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Text(
+                    'Time of Event',
+                    style: TextStyle(
+                      fontSize: 18,
+                      fontWeight: FontWeight.bold,
+                      color: AppColors.mainText,
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+                  
+                  TextField(
+                    controller: _timeController,
+                    decoration: const InputDecoration(
+                      hintText: 'e.g., 10 minutes ago, 2:30 PM',
+                      prefixIcon: Icon(Icons.access_time),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+
+            const Divider(color: AppColors.divider),
+
+            // Event Description section
+            Padding(
+              padding: const EdgeInsets.all(16.0),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Text(
+                    'Event Description',
+                    style: TextStyle(
+                      fontSize: 18,
+                      fontWeight: FontWeight.bold,
+                      color: AppColors.mainText,
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  const Text(
+                    'Please provide as much detail as possible.',
+                    style: TextStyle(
+                      fontSize: 14,
+                      color: AppColors.secondaryText,
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+                  
+                  TextField(
+                    controller: _descriptionController,
+                    decoration: const InputDecoration(
+                      hintText: 'Describe the event or person',
+                      border: OutlineInputBorder(),
+                    ),
+                    maxLines: 5,
+                  ),
+                ],
+              ),
+            ),
+
+            const Divider(color: AppColors.divider),
+
+            // Involved Person Role section
+            Padding(
+              padding: const EdgeInsets.all(16.0),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Text(
+                    'Involved Person Role',
+                    style: TextStyle(
+                      fontSize: 18,
+                      fontWeight: FontWeight.bold,
+                      color: AppColors.mainText,
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+                  
+                  // Person role options in a grid
+                  GridView.count(
+                    shrinkWrap: true,
+                    physics: const NeverScrollableScrollPhysics(),
+                    crossAxisCount: 2,
+                    childAspectRatio: 2.0,
+                    mainAxisSpacing: 12,
+                    crossAxisSpacing: 12,
+                    children: [
+                      EmergencyTypeOption(
+                        icon: Icons.person,
+                        label: 'Suspect',
+                        isSelected: _selectedPersonRole == 'Suspect',
+                        onTap: () => _selectPersonRole('Suspect'),
+                      ),
+                      EmergencyTypeOption(
+                        icon: Icons.personal_injury,
+                        label: 'Victim',
+                        isSelected: _selectedPersonRole == 'Victim',
+                        onTap: () => _selectPersonRole('Victim'),
+                      ),
+                      EmergencyTypeOption(
+                        icon: Icons.remove_red_eye,
+                        label: 'Witness',
+                        isSelected: _selectedPersonRole == 'Witness',
+                        onTap: () => _selectPersonRole('Witness'),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+
+            // Route Report To section
+            Padding(
+              padding: const EdgeInsets.all(16.0),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Text(
+                    'Route Report To',
+                    style: TextStyle(
+                      fontSize: 18,
+                      fontWeight: FontWeight.bold,
+                      color: AppColors.mainText,
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  const Text(
+                    'Select the appropriate agency to route your report',
+                    style: TextStyle(
+                      fontSize: 14,
+                      color: AppColors.secondaryText,
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+                  
+                  // Agency options in a grid
+                  GridView.count(
+                    shrinkWrap: true,
+                    physics: const NeverScrollableScrollPhysics(),
+                    crossAxisCount: 2,
+                    childAspectRatio: 1.5,
+                    mainAxisSpacing: 12,
+                    crossAxisSpacing: 12,
+                    children: [
+                      _buildAgencyOption(
+                        icon: Icons.local_police,
+                        label: 'Police',
+                      ),
+                      _buildAgencyOption(
+                        icon: Icons.local_fire_department,
+                        label: 'Fire Dept',
+                      ),
+                      _buildAgencyOption(
+                        icon: Icons.medical_services,
+                        label: 'Ambulance',
+                      ),
+                      _buildAgencyOption(
+                        icon: Icons.support_agent,
+                        label: 'City Services',
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+
+            // Submit button
+            Padding(
+              padding: const EdgeInsets.all(16.0),
+              child: SizedBox(
+                width: double.infinity,
+                height: 50,
+                child: ElevatedButton(
+                  onPressed: _submitEmergencyReport,
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: AppColors.emergency,
+                    foregroundColor: Colors.white,
+                  ),
+                  child: const Text('Submit Emergency Report'),
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildAgencyOption({
+    required IconData icon,
+    required String label,
+  }) {
+    return Container(
+      decoration: BoxDecoration(
+        color: AppColors.buttonBackgroundLight,
+        borderRadius: BorderRadius.circular(8),
+      ),
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          Icon(icon, color: AppColors.mainText, size: 32),
+          const SizedBox(height: 8),
+          Text(
+            label,
+            style: const TextStyle(
+              color: AppColors.mainText,
+              fontSize: 14,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  void _selectEmergencyType(String type) {
+    setState(() {
+      _selectedEmergencyType = type;
+    });
+  }
+
+  void _selectPersonRole(String role) {
+    setState(() {
+      _selectedPersonRole = role;
+    });
+  }
+
+  void _submitEmergencyReport() {
+    // In a real app, this would send the emergency report to a backend
+    // For now, just show a success message and navigate back
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(
+        content: Text('Emergency report submitted successfully'),
+        backgroundColor: AppColors.emergency,
+      ),
+    );
+    
+    // Navigate back after a short delay
+    Future.delayed(const Duration(seconds: 1), () {
+      Navigator.pop(context);
+    });
+  }
+}
