@@ -370,7 +370,6 @@ class _HomeScreenState extends State<HomeScreen> {
           ),
         ],
       ),
-*/
       // Add floating map control button for centering on current location
       floatingActionButton: FloatingActionButton(
         mini: true,
