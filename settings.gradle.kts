@@ -1,24 +1,25 @@
-pluginManagement {
-    repositories {
-        google {
-            content {
-                includeGroupByRegex("com\\.android.*")
-                includeGroupByRegex("com\\.google.*")
-                includeGroupByRegex("androidx.*")
-            }
-        }
-        mavenCentral()
-        gradlePluginPortal()
-    }
-}
+rootProject.name = "lori"
+
+// Enable core Gradle features
+enableFeaturePreview("TYPESAFE_PROJECT_ACCESSORS")
+
+// Flutter project structure setup
+include(":app")
+
+// Set repository settings for all projects
 dependencyResolutionManagement {
-    repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
+    repositoriesMode.set(RepositoriesMode.PREFER_PROJECT)
     repositories {
         google()
         mavenCentral()
     }
 }
 
-rootProject.name = "android_app"
-include(":app")
- 
+// Plugin management configuration
+pluginManagement {
+    repositories {
+        google()
+        mavenCentral()
+        gradlePluginPortal()
+    }
+}

@@ -12,7 +12,6 @@ class AppTheme {
         primary: AppColors.primary,
         secondary: AppColors.secondary,
         error: AppColors.emergency,
-        background: AppColors.background,
         surface: AppColors.buttonBackground,
         onSurface: AppColors.mainText,
       ),

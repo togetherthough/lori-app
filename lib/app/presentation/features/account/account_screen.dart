@@ -129,7 +129,7 @@ class _AccountScreenState extends State<AccountScreen> {
                         Container(
                           width: 60,
                           height: 60,
-                          decoration: BoxDecoration(
+                          decoration: const BoxDecoration(
                             shape: BoxShape.circle,
                             color: AppColors.buttonBackground,
                           ),
@@ -142,10 +142,10 @@ class _AccountScreenState extends State<AccountScreen> {
                           ),
                         ),
                         const SizedBox(width: 16),
-                        Column(
+                        const Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            const Text(
+                            Text(
                               'Jane Doe',
                               style: TextStyle(
                                 fontSize: 18,
@@ -153,7 +153,7 @@ class _AccountScreenState extends State<AccountScreen> {
                                 color: AppColors.mainText,
                               ),
                             ),
-                            const Text(
+                            Text(
                               'jane.doe@example.com',
                               style: TextStyle(
                                 fontSize: 14,
@@ -207,12 +207,12 @@ class _AccountScreenState extends State<AccountScreen> {
                   const Divider(color: AppColors.divider),
 
                   // Previous Reports section
-                  Padding(
-                    padding: const EdgeInsets.all(16),
+                  const Padding(
+                    padding: EdgeInsets.all(16),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        const Text(
+                        Text(
                           'Previous Reports',
                           style: TextStyle(
                             fontSize: 18,
@@ -220,10 +220,10 @@ class _AccountScreenState extends State<AccountScreen> {
                             color: AppColors.mainText,
                           ),
                         ),
-                        const SizedBox(height: 16),
+                        SizedBox(height: 16),
                         
                         // List of previous reports
-                        const PreviousReportItem(
+                        PreviousReportItem(
                           title: 'Suspicious Activity',
                           location: 'Elm Street Park',
                           date: '2023-10-25 14:30',
@@ -231,9 +231,9 @@ class _AccountScreenState extends State<AccountScreen> {
                           statusColor: AppColors.green,
                           icon: Icons.warning_amber_rounded,
                         ),
-                        const SizedBox(height: 12),
+                        SizedBox(height: 12),
                         
-                        const PreviousReportItem(
+                        PreviousReportItem(
                           title: 'Car Accident',
                           location: 'Main Street',
                           date: '2023-10-20 09:15',
@@ -353,12 +353,12 @@ class _AccountScreenState extends State<AccountScreen> {
                   const Divider(color: AppColors.divider),
 
                   // Account Settings section
-                  Padding(
-                    padding: const EdgeInsets.all(16),
+                  const Padding(
+                    padding: EdgeInsets.all(16),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        const Text(
+                        Text(
                           'Account Settings',
                           style: TextStyle(
                             fontSize: 18,
@@ -366,31 +366,31 @@ class _AccountScreenState extends State<AccountScreen> {
                             color: AppColors.mainText,
                           ),
                         ),
-                        const SizedBox(height: 16),
+                        SizedBox(height: 16),
                         
                         // Settings items
-                        const SettingsItem(
+                        SettingsItem(
                           icon: Icons.person_outline,
                           title: 'Profile Information',
                           subtitle: 'Manage your personal details',
                         ),
-                        const Divider(color: AppColors.divider),
+                        Divider(color: AppColors.divider),
                         
-                        const SettingsItem(
+                        SettingsItem(
                           icon: Icons.lock_outline,
                           title: 'Change Password',
                           subtitle: 'Update your account password',
                         ),
-                        const Divider(color: AppColors.divider),
+                        Divider(color: AppColors.divider),
                         
-                        const SettingsItem(
+                        SettingsItem(
                           icon: Icons.privacy_tip_outlined,
                           title: 'Privacy Settings',
                           subtitle: 'Control your data and sharing preferences',
                         ),
-                        const Divider(color: AppColors.divider),
+                        Divider(color: AppColors.divider),
                         
-                        const SettingsItem(
+                        SettingsItem(
                           icon: Icons.settings,
                           title: 'App Preferences',
                           subtitle: 'Customize app behavior and notifications',
@@ -402,12 +402,12 @@ class _AccountScreenState extends State<AccountScreen> {
                   const Divider(color: AppColors.divider),
 
                   // Account Actions section
-                  Padding(
-                    padding: const EdgeInsets.all(16),
+                  const Padding(
+                    padding: EdgeInsets.all(16),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        const Text(
+                        Text(
                           'Account Actions',
                           style: TextStyle(
                             fontSize: 18,
@@ -415,19 +415,19 @@ class _AccountScreenState extends State<AccountScreen> {
                             color: AppColors.mainText,
                           ),
                         ),
-                        const SizedBox(height: 16),
+                        SizedBox(height: 16),
                         
                         // Pause account
-                        const SettingsItem(
+                        SettingsItem(
                           icon: Icons.pause_circle_outline,
                           title: 'Pause Account',
                           subtitle: 'Temporarily disable your account',
                           iconColor: AppColors.secondaryText,
                         ),
-                        const Divider(color: AppColors.divider),
+                        Divider(color: AppColors.divider),
                         
                         // Delete account
-                        const SettingsItem(
+                        SettingsItem(
                           icon: Icons.delete_outline,
                           title: 'Delete Account',
                           subtitle: 'Permanently delete your account and data',

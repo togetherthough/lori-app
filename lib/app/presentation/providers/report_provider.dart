@@ -147,10 +147,8 @@ class ReportProvider with ChangeNotifier {
     Report? report = _userReports.firstWhere((r) => r.id == id, orElse: () => 
       _nearbyReports.firstWhere((r) => r.id == id, orElse: () => null as Report));
     
-    if (report != null) {
-      return report;
-    }
-    
+    return report;
+      
     // If not found locally, fetch from repository
     _isLoading = true;
     notifyListeners();

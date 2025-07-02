@@ -1,5 +1,3 @@
-import 'dart:convert';
-import 'package:http/http.dart' as http;
 import 'package:lori/app/domain/models/report.dart';
 import 'package:lori/app/domain/models/user.dart';
 import 'package:lori/app/data/services/api_service.dart';
@@ -129,7 +127,7 @@ class ApiServiceImpl implements ApiService {
     await Future.delayed(const Duration(seconds: 1));
     
     // Mock user data
-    return User(
+    return const User(
       id: 'user_123',
       name: 'Jane Doe',
       email: 'jane.doe@example.com',
