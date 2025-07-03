@@ -255,14 +255,6 @@ class _HomeScreenState extends State<HomeScreen> {
           ),
         ],
       ),
-      // Add floating map control button for centering on current location
-      floatingActionButton: FloatingActionButton(
-        mini: true,
-        backgroundColor: AppColors.buttonBackground,
-        onPressed: locationProvider.centerOnCurrentLocation,
-        child: const Icon(Icons.my_location, color: AppColors.mainText),
-      ),
-      floatingActionButtonLocation: FloatingActionButtonLocation.startFloat,
     );
   }
 
