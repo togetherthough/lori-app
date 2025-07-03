@@ -11,7 +11,8 @@ class PlatformMap extends StatelessWidget {
   final List<Map<String, dynamic>>? markers;
   final Function(LatLng)? onMapTap;
   final Function(Marker)? onMarkerTap;
-  
+  final Function(GoogleMapController)? onMapCreated;
+
   const PlatformMap({
     super.key,
     required this.latitude,
@@ -19,6 +20,7 @@ class PlatformMap extends StatelessWidget {
     this.markers,
     this.onMapTap,
     this.onMarkerTap,
+    this.onMapCreated,
   });
 
   @override
@@ -38,9 +40,7 @@ class PlatformMap extends StatelessWidget {
         zoomControlsEnabled: true,
         mapToolbarEnabled: true,
         compassEnabled: true,
-        onMapCreated: (GoogleMapController controller) {
-          // Nothing to do here for now
-        },
+        onMapCreated: onMapCreated,
         onTap: onMapTap,
       );
     } else {

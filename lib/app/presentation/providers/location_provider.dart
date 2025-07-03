@@ -5,6 +5,7 @@ import 'dart:math' as math;
 
 /// Provider for handling location data and map state
 class LocationProvider with ChangeNotifier {
+  final Completer<GoogleMapController> _controllerCompleter = Completer();
   double _latitude = 37.7749; // Default latitude (San Francisco)
   double _longitude = -122.4194; // Default longitude (San Francisco)
   double _zoom = 15.0;
@@ -78,7 +79,14 @@ class LocationProvider with ChangeNotifier {
     }
   }
 
-  /// Request current location from device
+  /// Sets the GoogleMapController once the map is created.
+  void onMapCreated(GoogleMapController controller) {
+    if (!_controllerCompleter.isCompleted) {
+      _controllerCompleter.complete(controller);
+    }
+  }
+
+  /// Request current location from device, updating state but not moving the camera.
   Future<void> getCurrentLocation() async {
     _isLoading = true;
     notifyListeners();
@@ -114,7 +122,7 @@ class LocationProvider with ChangeNotifier {
     _latitude += latChange;
     _longitude += lngChange;
     
-    // Update Google Map markers with new position
+    notifyListeners();
     _updateGoogleMapMarkers();
     
     notifyListeners();
@@ -271,13 +279,46 @@ class LocationProvider with ChangeNotifier {
       );
     }
     
+    // Animate the camera to the first report's location to frame the results
+    if (reports.isNotEmpty) {
+      final firstReport = reports.first;
+      final lat = firstReport.latitude ?? _latitude;
+      final lng = firstReport.longitude ?? _longitude;
+      
+      _controllerCompleter.future.then((controller) {
+        controller.animateCamera(CameraUpdate.newCameraPosition(
+          CameraPosition(target: LatLng(lat, lng), zoom: 12.0),
+        ));
+      });
+    }
+
     // Update Google Map markers
     _updateGoogleMapMarkers();
   }
   
+  /// Moves the camera to the user's current location.
+  Future<void> centerOnCurrentLocation() async {
+    await getCurrentLocation(); // First, update the location data
+
+    try {
+      final controller = await _controllerCompleter.future;
+      controller.animateCamera(CameraUpdate.newCameraPosition(
+        CameraPosition(
+          target: LatLng(_latitude, _longitude),
+          zoom: 15.0,
+        ),
+      ));
+    } catch (e) {
+      _error = 'Could not move camera: ${e.toString()}';
+      notifyListeners();
+    }
+  }
+
   @override
   void dispose() {
     _locationUpdateTimer?.cancel();
+    // Dispose the controller when the provider is disposed
+    _controllerCompleter.future.then((controller) => controller.dispose());
     super.dispose();
   }
 }

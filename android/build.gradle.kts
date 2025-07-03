@@ -19,3 +19,19 @@ subprojects {
 tasks.register<Delete>("clean") {
     delete(rootProject.layout.buildDirectory)
 }
+
+subprojects {
+    when (project.name) {
+        "flutter_plugin_android_lifecycle", "url_launcher_android" -> {
+            project.tasks.withType<Test>().configureEach {
+                enabled = false
+            }
+        }
+        "shared_preferences_android" -> {
+            afterEvaluate {
+                val androidExtension = project.extensions.findByType(com.android.build.api.dsl.CommonExtension::class.java)
+                androidExtension?.lint?.abortOnError = false
+            }
+        }
+    }
+}

@@ -30,17 +30,14 @@ class _HomeScreenState extends State<HomeScreen> {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       final locationProvider = Provider.of<LocationProvider>(context, listen: false);
       final reportProvider = Provider.of<ReportProvider>(context, listen: false);
-      
+
       // Get current location
       locationProvider.getCurrentLocation().then((_) {
         // Load nearby reports based on current location
         reportProvider.loadNearbyReports(
           locationProvider.latitude,
           locationProvider.longitude,
-        ).then((_) {
-          // Update map markers based on reports
-          locationProvider.updateMarkersFromReports(reportProvider.nearbyReports);
-        });
+        );
       });
     });
   }
@@ -134,6 +131,7 @@ class _HomeScreenState extends State<HomeScreen> {
                     latitude: locationProvider.latitude,
                     longitude: locationProvider.longitude,
                     markers: locationProvider.markers,
+                    onMapCreated: locationProvider.onMapCreated,
                     onMapTap: (LatLng position) => _handleMapTap(position, context),
                   ),
                 ),
@@ -374,10 +372,7 @@ class _HomeScreenState extends State<HomeScreen> {
       floatingActionButton: FloatingActionButton(
         mini: true,
         backgroundColor: AppColors.buttonBackground,
-        onPressed: () {
-          // Re-center the map to current location
-          locationProvider.getCurrentLocation();
-        },
+        onPressed: locationProvider.centerOnCurrentLocation,
         child: const Icon(Icons.my_location, color: AppColors.mainText),
       ),
       floatingActionButtonLocation: FloatingActionButtonLocation.startFloat,
