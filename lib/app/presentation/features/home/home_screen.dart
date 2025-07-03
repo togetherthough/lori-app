@@ -8,7 +8,7 @@ import 'package:lori/app/presentation/providers/report_provider.dart';
 import 'package:lori/app/presentation/routes/app_router.dart';
 import 'package:lori/app/presentation/widgets/platform_map.dart';
 import 'package:url_launcher/url_launcher.dart';
-import 'package:google_maps_flutter/google_maps_flutter.dart';
+
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
@@ -21,7 +21,7 @@ class _HomeScreenState extends State<HomeScreen> {
   // Timer for tracking emergency button press duration
   Timer? _emergencyPressTimer;
   bool _isEmergencyButtonPressed = false;
-  bool _isAddingMarker = false;
+
   final String _emergencyPhoneNumber = "911"; // Default emergency number, can be changed based on location
   @override
   void initState() {
@@ -85,34 +85,7 @@ class _HomeScreenState extends State<HomeScreen> {
     }
   }
 
-  /// Handle map tap to add a marker
-  void _handleMapTap(LatLng position, BuildContext context) {
-    if (_isAddingMarker) {
-      final locationProvider = Provider.of<LocationProvider>(context, listen: false);
-      
-      // Generate a unique ID for the marker
-      final String markerId = 'user_marker_${DateTime.now().millisecondsSinceEpoch}';
-      
-      // Add the marker with the current selected category
-      locationProvider.addMarker(
-        markerId,
-        position.latitude,
-        position.longitude,
-        title: 'User Marker',
-        type: locationProvider.selectedMarkerCategory,
-      );
-      
-      // Turn off marker adding mode
-      setState(() {
-        _isAddingMarker = false;
-      });
-      
-      // Show confirmation
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Marker added (${locationProvider.selectedMarkerCategory})')),
-      );
-    }
-  }
+
 
   @override
   Widget build(BuildContext context) {
@@ -132,7 +105,7 @@ class _HomeScreenState extends State<HomeScreen> {
                     longitude: locationProvider.longitude,
                     markers: locationProvider.markers,
                     onMapCreated: locationProvider.onMapCreated,
-                    onMapTap: (LatLng position) => _handleMapTap(position, context),
+
                   ),
                 ),
           
@@ -194,56 +167,7 @@ class _HomeScreenState extends State<HomeScreen> {
             ),
           ),
           
-          // Category selection and add marker button - adjusted position
-          Positioned(
-            top: MediaQuery.of(context).padding.top + 80, // Below search bar
-            left: 16,
-            right: 16,
-            child: AnimatedContainer(
-              duration: const Duration(milliseconds: 300),
-              height: _isAddingMarker ? 70 : 0,
-              child: _isAddingMarker
-                  ? Card(
-                      color: Colors.black87,
-                      child: Padding(
-                        padding: const EdgeInsets.all(8.0),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            const Text(
-                              'Select marker category:',
-                              style: TextStyle(color: Colors.white, fontSize: 12),
-                            ),
-                            const SizedBox(height: 4),
-                            SingleChildScrollView(
-                              scrollDirection: Axis.horizontal,
-                              child: Row(
-                                children: locationProvider.markerCategories
-                                    .map((category) => Padding(
-                                          padding: const EdgeInsets.only(right: 8.0),
-                                          child: ChoiceChip(
-                                            label: Text(category),
-                                            selected: locationProvider.selectedMarkerCategory == category,
-                                            onSelected: (selected) {
-                                              if (selected) {
-                                                locationProvider.setMarkerCategory(category);
-                                              }
-                                            },
-                                            backgroundColor: AppColors.buttonBackground,
-                                            selectedColor: _getCategoryColor(category),
-                                          ),
-                                        ))
-                                    .toList(),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    )
-                  : const SizedBox.shrink(),
-            ),
-          ),
+
           
           // Bottom control panel - using transparent background with blur
           Positioned(
@@ -268,34 +192,7 @@ class _HomeScreenState extends State<HomeScreen> {
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    // Add Marker Button
-                    Container(
-                      margin: const EdgeInsets.only(bottom: 16),
-                      child: ElevatedButton.icon(
-                        onPressed: () {
-                          setState(() {
-                            _isAddingMarker = !_isAddingMarker;
-                          });
-                          
-                          // Show instructions
-                          if (_isAddingMarker) {
-                            ScaffoldMessenger.of(context).showSnackBar(
-                              const SnackBar(content: Text('Tap anywhere on the map to add a marker')),
-                            );
-                          }
-                        },
-                        icon: Icon(_isAddingMarker ? Icons.close : Icons.add_location_alt, 
-                              color: _isAddingMarker ? Colors.white : AppColors.mainText),
-                        label: Text(_isAddingMarker ? 'Cancel' : 'Add Marker'),
-                        style: ElevatedButton.styleFrom(
-                          backgroundColor: _isAddingMarker ? Colors.redAccent : AppColors.buttonBackground,
-                          foregroundColor: _isAddingMarker ? Colors.white : AppColors.mainText,
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(24),
-                          ),
-                        ),
-                      ),
-                    ),
+
 
                     // Button row - reports and emergency
                     Row(
@@ -378,18 +275,5 @@ class _HomeScreenState extends State<HomeScreen> {
       floatingActionButtonLocation: FloatingActionButtonLocation.startFloat,
     );
   }
-  
-  /// Get color for category
-  Color _getCategoryColor(String category) {
-    switch (category) {
-      case 'emergency':
-        return Colors.red;
-      case 'suspicious':
-        return Colors.orange;
-      case 'resolved':
-        return Colors.green;
-      default:
-        return Colors.blue;
-    }
-  }
+
 }

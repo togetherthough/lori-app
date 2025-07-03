@@ -62,28 +62,33 @@ class _LoginScreenState extends State<LoginScreen> {
                 ),
               const SizedBox(height: 24),
               
-              // Sign Up Link
-              Row(
-                mainAxisAlignment: MainAxisAlignment.center,
+              // Sign Up and Guest Links
+              Column(
                 children: [
-                  const Text(
-                    "Don't have an account?",
-                    style: TextStyle(
-                      color: AppColors.secondaryText,
-                    ),
-                  ),
-                  TextButton(
-                    onPressed: () {
-                      // TODO: Implement sign up flow
-                    },
-                    child: const Text(
-                      'Don\'t have an account? Sign up',
-                      style: TextStyle(
-                        color: AppColors.primary,
-                        fontWeight: FontWeight.w500,
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      const Text(
+                        "Don't have an account?",
+                        style: TextStyle(
+                          color: AppColors.secondaryText,
+                        ),
                       ),
-                    ),
+                      TextButton(
+                        onPressed: () {
+                          // TODO: Implement sign up flow
+                        },
+                        child: const Text(
+                          'Sign up',
+                          style: TextStyle(
+                            color: AppColors.primary,
+                            fontWeight: FontWeight.w500,
+                          ),
+                        ),
+                      ),
+                    ],
                   ),
+                  const SizedBox(height: 8),
                   TextButton(
                     onPressed: _handleAnonymousSignIn,
                     child: const Text(
