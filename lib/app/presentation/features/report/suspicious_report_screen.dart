@@ -254,9 +254,10 @@ class _SuspiciousReportScreenState extends State<SuspiciousReportScreen> {
                   const SizedBox(height: 8),
                   TextField(
                     controller: _locationController,
+                    style: const TextStyle(color: AppColors.secondaryText),
                     decoration: const InputDecoration(
                       hintText: 'e.g., 123 Main St, Apt 4A',
-                      prefixIcon: Icon(Icons.location_on_outlined),
+                      prefixIcon: Icon(Icons.location_on_outlined, color: AppColors.secondaryText),
                     ),
                   ),
                   const SizedBox(height: 16),
@@ -272,9 +273,10 @@ class _SuspiciousReportScreenState extends State<SuspiciousReportScreen> {
                   const SizedBox(height: 8),
                   TextField(
                     controller: _timeController,
+                    style: const TextStyle(color: AppColors.secondaryText),
                     decoration: const InputDecoration(
                       hintText: 'e.g., 2:30 PM, January 15th',
-                      prefixIcon: Icon(Icons.access_time),
+                      prefixIcon: Icon(Icons.access_time, color: AppColors.secondaryText),
                     ),
                   ),
                 ],
