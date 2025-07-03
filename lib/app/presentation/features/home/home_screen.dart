@@ -169,24 +169,14 @@ class _HomeScreenState extends State<HomeScreen> {
           
 
           
-          // Bottom control panel - using transparent background with blur
+          // Bottom control panel - removed transparent overlay
           Positioned(
             left: 16,
             right: 16,
             bottom: 24,
             child: Container(
               padding: const EdgeInsets.all(12),
-              decoration: BoxDecoration(
-                color: Colors.black.withOpacity(0.2),
-                borderRadius: BorderRadius.circular(16),
-                boxShadow: [
-                  BoxShadow(
-                    color: Colors.black.withOpacity(0.1),
-                    blurRadius: 8,
-                    spreadRadius: 1,
-                  )
-                ],
-              ),
+              // Removed decoration with transparent background
               child: SingleChildScrollView(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
