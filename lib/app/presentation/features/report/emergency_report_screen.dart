@@ -16,6 +16,7 @@ class _EmergencyReportScreenState extends State<EmergencyReportScreen> {
   
   String _selectedEmergencyType = '';
   String _selectedPersonRole = '';
+  String _selectedAgency = '';
 
   @override
   void dispose() {
@@ -132,7 +133,7 @@ class _EmergencyReportScreenState extends State<EmergencyReportScreen> {
                     controller: _locationController,
                     decoration: const InputDecoration(
                       hintText: 'e.g., 123 Main St, Apt 4B',
-                      prefixIcon: Icon(Icons.location_on_outlined),
+                      prefixIcon: Icon(Icons.location_on_outlined, color: AppColors.secondaryText),
                     ),
                   ),
                 ],
@@ -161,7 +162,7 @@ class _EmergencyReportScreenState extends State<EmergencyReportScreen> {
                     controller: _timeController,
                     decoration: const InputDecoration(
                       hintText: 'e.g., 10 minutes ago, 2:30 PM',
-                      prefixIcon: Icon(Icons.access_time),
+                      prefixIcon: Icon(Icons.access_time, color: AppColors.secondaryText),
                     ),
                   ),
                 ],
@@ -234,12 +235,6 @@ class _EmergencyReportScreenState extends State<EmergencyReportScreen> {
                     crossAxisSpacing: 12,
                     children: [
                       EmergencyTypeOption(
-                        icon: Icons.person,
-                        label: 'Suspect',
-                        isSelected: _selectedPersonRole == 'Suspect',
-                        onTap: () => _selectPersonRole('Suspect'),
-                      ),
-                      EmergencyTypeOption(
                         icon: Icons.personal_injury,
                         label: 'Victim',
                         isSelected: _selectedPersonRole == 'Victim',
@@ -250,6 +245,12 @@ class _EmergencyReportScreenState extends State<EmergencyReportScreen> {
                         label: 'Witness',
                         isSelected: _selectedPersonRole == 'Witness',
                         onTap: () => _selectPersonRole('Witness'),
+                      ),
+                      EmergencyTypeOption(
+                        icon: Icons.people_outline,
+                        label: 'Other',
+                        isSelected: _selectedPersonRole == 'Other',
+                        onTap: () => _selectPersonRole('Other'),
                       ),
                     ],
                   ),
@@ -286,25 +287,33 @@ class _EmergencyReportScreenState extends State<EmergencyReportScreen> {
                     shrinkWrap: true,
                     physics: const NeverScrollableScrollPhysics(),
                     crossAxisCount: 2,
-                    childAspectRatio: 1.5,
+                    childAspectRatio: 2.0,
                     mainAxisSpacing: 12,
                     crossAxisSpacing: 12,
                     children: [
-                      _buildAgencyOption(
+                      EmergencyTypeOption(
                         icon: Icons.local_police,
                         label: 'Police',
+                        isSelected: _selectedAgency == 'Police',
+                        onTap: () => _selectAgency('Police'),
                       ),
-                      _buildAgencyOption(
+                      EmergencyTypeOption(
                         icon: Icons.local_fire_department,
                         label: 'Fire Dept',
+                        isSelected: _selectedAgency == 'Fire Dept',
+                        onTap: () => _selectAgency('Fire Dept'),
                       ),
-                      _buildAgencyOption(
+                      EmergencyTypeOption(
                         icon: Icons.medical_services,
                         label: 'Ambulance',
+                        isSelected: _selectedAgency == 'Ambulance',
+                        onTap: () => _selectAgency('Ambulance'),
                       ),
-                      _buildAgencyOption(
+                      EmergencyTypeOption(
                         icon: Icons.support_agent,
                         label: 'City Services',
+                        isSelected: _selectedAgency == 'City Services',
+                        onTap: () => _selectAgency('City Services'),
                       ),
                     ],
                   ),
@@ -334,31 +343,7 @@ class _EmergencyReportScreenState extends State<EmergencyReportScreen> {
     );
   }
 
-  Widget _buildAgencyOption({
-    required IconData icon,
-    required String label,
-  }) {
-    return Container(
-      decoration: BoxDecoration(
-        color: AppColors.buttonBackgroundLight,
-        borderRadius: BorderRadius.circular(8),
-      ),
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          Icon(icon, color: AppColors.mainText, size: 32),
-          const SizedBox(height: 8),
-          Text(
-            label,
-            style: const TextStyle(
-              color: AppColors.mainText,
-              fontSize: 14,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
+  // _buildAgencyOption method removed as it's now replaced with EmergencyTypeOption
 
   void _selectEmergencyType(String type) {
     setState(() {
@@ -369,6 +354,12 @@ class _EmergencyReportScreenState extends State<EmergencyReportScreen> {
   void _selectPersonRole(String role) {
     setState(() {
       _selectedPersonRole = role;
+    });
+  }
+
+  void _selectAgency(String agency) {
+    setState(() {
+      _selectedAgency = agency;
     });
   }
 
