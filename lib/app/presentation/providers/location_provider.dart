@@ -1,14 +1,34 @@
 import 'package:flutter/material.dart';
 import 'package:google_maps_flutter/google_maps_flutter.dart';
 import 'dart:async';
+import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'dart:math' as math;
+import 'package:flutter_google_places_sdk/flutter_google_places_sdk.dart' as places;
+import 'package:uuid/uuid.dart';
+import 'package:geolocator/geolocator.dart';
+import 'package:permission_handler/permission_handler.dart';
 
 /// Provider for handling location data and map state
 class LocationProvider with ChangeNotifier {
-  final Completer<GoogleMapController> _controllerCompleter = Completer();
+  GoogleMapController? _mapController;
   double _latitude = 37.7749; // Default latitude (San Francisco)
   double _longitude = -122.4194; // Default longitude (San Francisco)
   double _zoom = 15.0;
+  
+  // Google Maps / Places search state
+  String _searchQuery = '';
+  List<places.AutocompletePrediction> _predictions = [];
+  List<Map<String, dynamic>> _searchResults = [];
+  
+  // Session token for Places API
+  String? _sessionToken;
+  
+  // Places SDK instance
+  places.FlutterGooglePlacesSdk? _places;
+
+  /// Places Web Service API key retrieved from .env (see README).
+  // Get the actual API key from .env
+  static String get _placesApiKey => dotenv.env['PLACES_API_KEY'] ?? '';
   bool _isLoading = false;
   String? _error;
   List<Map<String, dynamic>> _markers = [];
@@ -22,22 +42,49 @@ class LocationProvider with ChangeNotifier {
   // Store recent locations
   final List<Map<String, dynamic>> _recentLocations = [];
   Timer? _locationUpdateTimer;
-  
+
   LocationProvider() {
     _initMarkerIcons();
     
+    // Initialize Places SDK if API key is available
+    try {
+      final apiKey = _placesApiKey;
+      debugPrint('Initializing Places SDK with API key: ${apiKey.isNotEmpty ? "${apiKey.substring(0, apiKey.length > 4 ? 4 : apiKey.length)}..." : "<empty>"}');
+      
+      if (apiKey.isNotEmpty) {
+        _places = places.FlutterGooglePlacesSdk(apiKey);
+        debugPrint('Places SDK initialized successfully');
+      } else {
+        debugPrint('Places API key missing - search functionality will be limited');
+        _error = 'Google Places API key not configured. Some features will be limited.';
+      }
+    } catch (e) {
+      debugPrint('Error initializing Places SDK: ${e.toString()}');
+      _error = 'Error initializing map services. Please try again later.';
+    }
+    
+    // Generate initial session token
+    _generateSessionToken();
+
+    // Get initial location
+    getCurrentLocation();
+    
     // Start location updates timer (in a real app, this would be more sophisticated)
-    _locationUpdateTimer = Timer.periodic(const Duration(minutes: 1), (_) {
-      // This would be connected to actual location services
-      // Simulating location updates for demonstration
-      _updateLocationPeriodically();
+    _locationUpdateTimer = Timer.periodic(const Duration(minutes: 3), (_) {
+      _simulateLocationUpdate();
     });
+
+    // Add some mock emergency reports
+    _addMockEmergencyReports();
   }
   
-  // Getters
+  // Getters for state
   double get latitude => _latitude;
   double get longitude => _longitude;
   double get zoom => _zoom;
+  String get searchQuery => _searchQuery;
+  List<places.AutocompletePrediction> get predictions => _predictions;
+  List<Map<String, dynamic>> get searchResults => _searchResults;
   bool get isLoading => _isLoading;
   String? get error => _error;
   List<Map<String, dynamic>> get markers => _markers;
@@ -45,22 +92,9 @@ class LocationProvider with ChangeNotifier {
   List<String> get markerCategories => _markerCategories;
   String get selectedMarkerCategory => _selectedMarkerCategory;
   List<Map<String, dynamic>> get recentLocations => _recentLocations;
-  
-  /// Update current location
-  void updateLocation(double latitude, double longitude) {
-    _latitude = latitude;
-    _longitude = longitude;
-    notifyListeners();
-  }
-  
-  /// Update map zoom level
-  void updateZoom(double zoom) {
-    _zoom = zoom;
-    notifyListeners();
-  }
-  
+
   /// Initialize custom marker icons for categories
-  Future<void> _initMarkerIcons() async {
+  void _initMarkerIcons() {
     // In a real implementation, we would create custom marker icons from assets
     // For now, we're using the default marker with different hues
     _markerIcons = {
@@ -71,7 +105,12 @@ class LocationProvider with ChangeNotifier {
     };
   }
 
-  /// Set the marker category to use for new markers
+  /// Register the map controller when the map is created
+  void onMapCreated(GoogleMapController controller) {
+    _mapController = controller;
+  }
+
+  /// Update selected marker category
   void setMarkerCategory(String category) {
     if (_markerCategories.contains(category)) {
       _selectedMarkerCategory = category;
@@ -79,229 +118,443 @@ class LocationProvider with ChangeNotifier {
     }
   }
 
-  /// Sets the GoogleMapController once the map is created.
-  void onMapCreated(GoogleMapController controller) {
-    if (!_controllerCompleter.isCompleted) {
-      _controllerCompleter.complete(controller);
-    }
+  /// Set map zoom level
+  void setZoom(double zoom) {
+    _zoom = zoom;
+    notifyListeners();
   }
 
-  /// Request current location from device, updating state but not moving the camera.
+  /// Request location permission from the user
+  Future<bool> _requestLocationPermission() async {
+    var status = await Permission.location.status;
+    if (status.isDenied) {
+      // Request permission
+      status = await Permission.location.request();
+    }
+
+    if (status.isPermanentlyDenied) {
+      // Open app settings so user can grant permission
+      await openAppSettings();
+      return false;
+    }
+    
+    return status.isGranted;
+  }
+
+  /// Get current location (real)
   Future<void> getCurrentLocation() async {
     _isLoading = true;
     notifyListeners();
-    
+
     try {
-      // This would use platform-specific location services like geolocator
-      // For now, just simulate getting location with a delay
-      await Future.delayed(const Duration(seconds: 1));
-      
-      // Simulated current location (New York)
-      _latitude = 40.7128;
-      _longitude = -74.0060;
-      
-      // Store in recent locations
-      _addToRecentLocations(_latitude, _longitude, 'Current Location');
-      
+      // 1. Check for location permission
+      final hasPermission = await _requestLocationPermission();
+      if (!hasPermission) {
+        _error = 'Location permission is required to use this feature.';
+        _isLoading = false;
+        notifyListeners();
+        return;
+      }
+
+      // 2. Check if location services are enabled
+      bool serviceEnabled = await Geolocator.isLocationServiceEnabled();
+      if (!serviceEnabled) {
+        _error = 'Location services are disabled.';
+        _isLoading = false;
+        notifyListeners();
+        return;
+      }
+
+      // 3. Get current position
+      Position position = await Geolocator.getCurrentPosition(
+        desiredAccuracy: LocationAccuracy.high,
+      );
+
+      _latitude = position.latitude;
+      _longitude = position.longitude;
       _error = null;
+
+      debugPrint('Fetched current location: $_latitude, $_longitude');
+
+      // Optionally, move camera to new location
+      centerOnCurrentLocation();
+
     } catch (e) {
-      _error = 'Failed to get location: ${e.toString()}';
+      debugPrint('Error getting current location: ${e.toString()}');
+      _error = 'Could not get your current location. Please try again.';
     } finally {
       _isLoading = false;
       notifyListeners();
     }
   }
-  
-  /// Simulate periodic location updates (in a real app, this would use actual location services)
-  void _updateLocationPeriodically() {
-    // Simulate small changes in location
-    final random = math.Random();
-    final latChange = (random.nextDouble() - 0.5) * 0.001; // Small random shift
-    final lngChange = (random.nextDouble() - 0.5) * 0.001;
-    
-    _latitude += latChange;
-    _longitude += lngChange;
-    
-    notifyListeners();
-    _updateGoogleMapMarkers();
-    
-    notifyListeners();
-  }
-  
-  /// Add a marker to the map with category
-  void addMarker(String id, double latitude, double longitude, {
+
+  /// Add a marker to the map with given details
+  void addMarker(String id, double lat, double lng, {
     String? title,
     String? snippet,
     String? type,
     Map<String, dynamic>? metadata,
   }) {
-    final markerType = type ?? _selectedMarkerCategory;
-    
+    // Add marker data to list
     final markerData = {
       'id': id,
-      'latitude': latitude,
-      'longitude': longitude,
-      'title': title,
-      'snippet': snippet,
-      'type': markerType,
-      'createdAt': DateTime.now().toIso8601String(),
-    };
-    
-    // Add any additional metadata if provided
-    if (metadata != null) {
-      markerData.addAll(metadata);
-    }
-    
-    _markers.add(markerData);
-    
-    // Also add to Google Map markers
-    _addGoogleMapMarker(markerData);
-    
-    // Store in recent locations
-    _addToRecentLocations(latitude, longitude, title ?? 'Marker');
-    
-    notifyListeners();
-  }
-  
-  /// Remove a marker from the map
-  void removeMarker(String id) {
-    _markers.removeWhere((marker) => marker['id'] == id);
-    
-    // Also remove from Google Map markers
-    _googleMapMarkers = _googleMapMarkers.where(
-      (marker) => marker.markerId != MarkerId(id)
-    ).toSet();
-    
-    notifyListeners();
-  }
-  
-  /// Clear all markers
-  void clearMarkers() {
-    _markers = [];
-    _googleMapMarkers = {};
-    notifyListeners();
-  }
-  
-  /// Get markers by category
-  List<Map<String, dynamic>> getMarkersByCategory(String category) {
-    return _markers.where((marker) => marker['type'] == category).toList();
-  }
-  
-  /// Update Google Maps markers from the markers list
-  void _updateGoogleMapMarkers() {
-    _googleMapMarkers = {};
-    
-    // Add current location marker
-    final currentLocationMarker = Marker(
-      markerId: const MarkerId('current_location'),
-      position: LatLng(_latitude, _longitude),
-      infoWindow: const InfoWindow(title: 'Current Location'),
-      icon: BitmapDescriptor.defaultMarkerWithHue(BitmapDescriptor.hueBlue),
-    );
-    
-    _googleMapMarkers.add(currentLocationMarker);
-    
-    // Add all other markers
-    for (final markerData in _markers) {
-      _addGoogleMapMarker(markerData);
-    }
-    
-    notifyListeners();
-  }
-  
-  /// Add a Google Map marker from marker data
-  void _addGoogleMapMarker(Map<String, dynamic> markerData) {
-    final id = markerData['id'].toString();
-    final lat = markerData['latitude'] as double;
-    final lng = markerData['longitude'] as double;
-    final title = markerData['title'] as String?;
-    final snippet = markerData['snippet'] as String?;
-    final type = markerData['type'] as String?;
-    
-    // Get icon based on marker type
-    final BitmapDescriptor icon = _markerIcons[type] ?? 
-        BitmapDescriptor.defaultMarkerWithHue(BitmapDescriptor.hueRed);
-    
-    final marker = Marker(
-      markerId: MarkerId(id),
-      position: LatLng(lat, lng),
-      infoWindow: InfoWindow(
-        title: title ?? 'Report',
-        snippet: snippet,
-      ),
-      icon: icon,
-    );
-    
-    _googleMapMarkers.add(marker);
-  }
-  
-  /// Store a location in the recent locations list (limited to 10)
-  void _addToRecentLocations(double lat, double lng, String name) {
-    final location = {
-      'name': name,
       'latitude': lat,
       'longitude': lng,
+      'title': title ?? 'Marker',
+      'snippet': snippet,
+      'type': type ?? _selectedMarkerCategory,
+      'metadata': metadata,
       'timestamp': DateTime.now().toIso8601String(),
     };
     
-    _recentLocations.insert(0, location);
+    // Check if marker with same id exists
+    final existingIndex = _markers.indexWhere((m) => m['id'] == id);
+    if (existingIndex >= 0) {
+      _markers[existingIndex] = markerData;
+    } else {
+      _markers.add(markerData);
+    }
     
-    // Limit list size
-    if (_recentLocations.length > 10) {
+    // Get icon based on marker type
+    final markerType = type ?? _selectedMarkerCategory;
+    final BitmapDescriptor icon = _markerIcons[markerType] ?? 
+        BitmapDescriptor.defaultMarkerWithHue(BitmapDescriptor.hueRed);
+    
+    // Remove existing marker with same ID if it exists
+    _googleMapMarkers.removeWhere((m) => m.markerId.value == id);
+    
+    // Add new marker
+    _googleMapMarkers.add(
+      Marker(
+        markerId: MarkerId(id),
+        position: LatLng(lat, lng),
+        infoWindow: InfoWindow(
+          title: title ?? 'Report',
+          snippet: snippet,
+        ),
+        icon: icon,
+      )
+    );
+    
+    notifyListeners();
+  }
+
+  /// Generate a new session token for Places API requests
+  void _generateSessionToken() {
+    _sessionToken = const Uuid().v4();
+  }
+  
+  /// Convert Places SDK LatLng to Google Maps LatLng
+  LatLng _convertToMapsLatLng(places.LatLng placesLatLng) {
+    return LatLng(placesLatLng.lat, placesLatLng.lng);
+  }
+  
+  /// Generate mock location for a search query when Places SDK is not available
+  /// This is only for demo purposes when API key is not available
+  Future<void> _moveToMockLocation(String query) async {
+    // Generate a pseudo-random but consistent location based on the query text
+    // This is just for demonstration when we don't have a real Places API key
+    final hash = query.codeUnits.fold<int>(0, (prev, element) => prev + element);
+    final random = math.Random(hash);
+    
+    // Generate a location that's somewhat nearby the current location
+    final lat = _latitude + (random.nextDouble() - 0.5) * 0.05;
+    final lng = _longitude + (random.nextDouble() - 0.5) * 0.05;
+    
+    // Add a marker for the mock location
+    addMarker(
+      'mock_search_${DateTime.now().millisecondsSinceEpoch}',
+      lat,
+      lng,
+      title: '$query (Mock Location)',
+      snippet: 'Mock location - places API key not configured',
+      type: 'general',
+    );
+    
+    // Move the camera to the mock location
+    try {
+      if (_mapController == null) return;
+      final controller = _mapController!;
+      controller.animateCamera(CameraUpdate.newCameraPosition(
+        CameraPosition(target: LatLng(lat, lng), zoom: 15.0),
+      ));
+    } catch (e) {
+      debugPrint('Error moving camera to mock location: ${e.toString()}');
+    }
+  }
+  
+  /// Add a location to recent locations list
+  void _addToRecentLocations(double lat, double lng, String title) {
+    // Add to beginning of list, limit to 5 items
+    _recentLocations.insert(0, {
+      'title': title,
+      'latitude': lat,
+      'longitude': lng,
+      'timestamp': DateTime.now().toIso8601String(),
+    });
+    
+    // Keep only the most recent 5
+    if (_recentLocations.length > 5) {
       _recentLocations.removeLast();
     }
   }
   
-  /// Update markers based on reports
-  void updateMarkersFromReports(List<dynamic> reports) {
-    clearMarkers();
-    
-    for (final report in reports) {
-      // This is a simplified implementation
-      // In a real app, you would parse location from the report
-      // and use appropriate icons based on report type
-      String type = 'general';
-      if (report.isEmergency) {
-        type = 'emergency';
-      } else if (report.isSuspicious) {
-        type = 'suspicious';
-      } else if (report.isResolved) {
-        type = 'resolved';
-      }
-      
-      addMarker(
-        report.id,
-        report.latitude ?? (_latitude + (0.01 * (reports.indexOf(report) % 5 - 2))),
-        report.longitude ?? (_longitude + (0.01 * (reports.indexOf(report) % 3 - 1))),
-        title: report.title,
-        snippet: report.description,
-        type: type,
-      );
-    }
-    
-    // Animate the camera to the first report's location to frame the results
-    if (reports.isNotEmpty) {
-      final firstReport = reports.first;
-      final lat = firstReport.latitude ?? _latitude;
-      final lng = firstReport.longitude ?? _longitude;
-      
-      _controllerCompleter.future.then((controller) {
-        controller.animateCamera(CameraUpdate.newCameraPosition(
-          CameraPosition(target: LatLng(lat, lng), zoom: 12.0),
-        ));
-      });
-    }
-
-    // Update Google Map markers
-    _updateGoogleMapMarkers();
+  /// Simulate location update (for demo purposes)
+  void _simulateLocationUpdate() {
+    // Slightly move the location (random drift)
+    final random = math.Random();
+    _latitude += (random.nextDouble() - 0.5) * 0.005;
+    _longitude += (random.nextDouble() - 0.5) * 0.005;
+    notifyListeners();
   }
   
-  /// Moves the camera to the user's current location.
-  Future<void> centerOnCurrentLocation() async {
-    await getCurrentLocation(); // First, update the location data
+  /// Add some mock emergency reports for testing
+  void _addMockEmergencyReports() {
+    // Add a few mock emergency reports around the default location
+    addMarker(
+      'emergency_1', 
+      _latitude + 0.01, 
+      _longitude - 0.005,
+      title: 'Emergency Report #1',
+      snippet: 'Medical emergency reported',
+      type: 'emergency',
+      metadata: {'severity': 'high', 'reporter': 'anonymous'}
+    );
+    
+    addMarker(
+      'suspicious_1', 
+      _latitude - 0.008, 
+      _longitude + 0.01,
+      title: 'Suspicious Activity #1',
+      snippet: 'Unidentified person lurking in parking lot',
+      type: 'suspicious',
+      metadata: {'severity': 'medium', 'reporter': 'John Doe'}
+    );
+    
+    addMarker(
+      'resolved_1', 
+      _latitude - 0.005, 
+      _longitude - 0.008,
+      title: 'Resolved Report #1',
+      snippet: 'Previous incident handled by authorities',
+      type: 'resolved',
+      metadata: {'severity': 'low', 'reporter': 'Jane Smith'}
+    );
+  }
+
+  /// Search places using Google Places SDK
+  Future<bool> searchPlace(String query) async {
+    if (query.trim().isEmpty) return false;
+
+    _isLoading = true;
+    _searchQuery = query;
+    _predictions = [];
+    _searchResults = [];
+    notifyListeners();
+
+    // Generate a session token if we don't have one
+    if (_sessionToken == null) {
+      _generateSessionToken();
+    }
+
+    // Check if Places SDK is available
+    if (_places == null) {
+      // Provide mock results for testing when Places SDK isn't available
+      debugPrint('Using mock search results since Places SDK is not initialized');
+      await Future.delayed(const Duration(milliseconds: 800)); // Simulate network delay
+      
+      // Create a mock prediction result
+      final mockPlaceId = 'mock_${DateTime.now().millisecondsSinceEpoch}';
+      _searchResults = [
+        {
+          'description': '$query (Mock Result)',
+          'place_id': mockPlaceId,
+        },
+        {
+          'description': '$query City Center (Mock)',
+          'place_id': '${mockPlaceId}_2',
+        },
+      ];
+      
+      // Create a simpler fallback when SDK isn't available: use empty predictions list
+      // and just rely on the searchResults map data for UI display
+      _predictions = [];
+      
+      // Move map to approximate location based on query name
+      // This is a fallback when we can't use the Places SDK to get real coordinates
+      _moveToMockLocation(query);
+      
+      _isLoading = false;
+      _error = 'Using mock data - Place details may be limited.';
+      notifyListeners();
+      return true;
+    }
 
     try {
-      final controller = await _controllerCompleter.future;
+      // Use API call with correct parameters
+      final result = await _places!.findAutocompletePredictions(
+        query,
+        countries: const ['us', 'ca'], // Optionally filter by countries
+      );
+      
+      _predictions = result.predictions;
+      
+      // Convert to format expected by existing code
+      _searchResults = _predictions.map((prediction) => {
+        'description': prediction.fullText,
+        'place_id': prediction.placeId,
+      }).toList();
+
+      // If exactly one result, move immediately
+      if (_predictions.length == 1) {
+        await selectSearchResult(_predictions.first, addToRecent: false);
+      }
+
+      _isLoading = false;
+      _error = null;
+      notifyListeners();
+      return true;
+    } catch (e) {
+      _error = 'Search failed: ${e.toString()}';
+      _isLoading = false;
+      notifyListeners();
+      return false;
+    }
+  }
+
+  /// Retrieve place details and move camera
+  Future<void> selectSearchResult(places.AutocompletePrediction prediction, {bool addToRecent = true}) async {
+    final placeId = prediction.placeId;
+    debugPrint('Selecting place with ID: $placeId');
+    
+    // Safety check
+    if (_places == null) {
+      debugPrint('Places SDK not initialized, cannot fetch details');
+      return;
+    }
+
+    try {
+      debugPrint('Fetching place details using Places SDK');
+      _isLoading = true;
+      // notifyListeners(); // Removed to prevent camera animation cancellation. The UI will update after the place details are fetched.
+      
+      // Fetch place details using Places SDK with correct parameters
+      final placeResult = await _places!.fetchPlace(
+        placeId,
+        fields: [
+          places.PlaceField.Location,
+          places.PlaceField.Name,
+          places.PlaceField.Address,
+          places.PlaceField.Types,
+        ],
+        // Note: sessionToken is used only for autocomplete, not for fetchPlace
+      );
+
+      // Generate new token as recommended by Google (after each details fetch)
+      _generateSessionToken();
+      debugPrint('Fetched place details successfully');
+
+      // Extract place details
+      final place = placeResult.place;
+      if (place == null || place.latLng == null) {
+        _error = 'Place details incomplete';
+        _isLoading = false;
+        notifyListeners();
+        return;
+      }
+
+      final latLng = place.latLng!;
+      final lat = latLng.lat;
+      final lng = latLng.lng;
+      final String name = placeResult.place!.name ?? prediction.fullText;
+      final String fullAddress = place.address ?? 'No address available';
+      
+      debugPrint('Selected place: $name at $lat, $lng');
+
+      // Add to recent locations for easy access later
+      if (addToRecent) {
+        _addToRecentLocations(lat, lng, name);
+      }
+
+      // Add a marker for this place
+      addMarker(
+        'search_result_${DateTime.now().millisecondsSinceEpoch}',
+        lat,
+        lng,
+        title: name,
+        snippet: fullAddress,
+        type: 'general',
+      );
+
+      // Move camera - convert Places SDK LatLng to Google Maps LatLng
+      try {
+        debugPrint('Moving camera to selected location');
+        if (_mapController == null) return;
+        final controller = _mapController!;
+        await controller.animateCamera(CameraUpdate.newLatLngZoom(
+          LatLng(lat, lng), 15.0
+        ));
+        debugPrint('Camera moved successfully');
+      } catch (mapError) {
+        debugPrint('Error moving camera: $mapError');
+        _error = 'Error updating map view';
+      }
+      
+      _isLoading = false;
+      _error = null;
+      notifyListeners();
+    } catch (e) {
+      debugPrint('Failed to get place details: ${e.toString()}');
+      _error = 'Failed to get place details: ${e.toString()}';
+      _isLoading = false;
+      notifyListeners();
+    }
+  }
+
+  /// Support for older code - select search result by map
+  Future<void> selectSearchResult2(Map<String, dynamic> result, {bool addToRecent = true}) async {
+    final placeId = result['place_id'];
+    final description = result['description'] ?? 'Unknown Place';
+    
+    // Check if this is a mock result (starts with 'mock_')
+    if (placeId.toString().startsWith('mock_')) {
+      // For mock results, just move to a deterministic mock location
+      await _moveToMockLocation(description.split(' (')[0]); // Use the main part of the description
+      return;
+    }
+    
+    // For real results with Places SDK available, try to find the prediction
+    if (_places != null && _predictions.isNotEmpty) {
+      // Find matching prediction
+      places.AutocompletePrediction? foundPrediction;
+      
+      for (var pred in _predictions) {
+        if (pred.placeId == placeId) {
+          foundPrediction = pred;
+          break;
+        }
+      }
+      
+      // If prediction found, use it
+      if (foundPrediction != null) {
+        return selectSearchResult(foundPrediction, addToRecent: addToRecent);
+      }
+    }
+    
+    // Fallback - if we get here, we couldn't find the prediction or Places SDK is unavailable
+    _error = 'Unable to get place details for selected location';
+    notifyListeners();
+    
+    // Try to show something based on the description
+    await _moveToMockLocation(description);
+  }
+
+  /// Moves the camera to the user's current location.
+  Future<void> centerOnCurrentLocation() async {
+
+    try {
+      if (_mapController == null) return;
+      final controller = _mapController!;
       controller.animateCamera(CameraUpdate.newCameraPosition(
         CameraPosition(
           target: LatLng(_latitude, _longitude),
@@ -314,11 +567,21 @@ class LocationProvider with ChangeNotifier {
     }
   }
 
+  /// Clear search results
+  void clearSearch() {
+    _searchQuery = '';
+    _predictions = [];
+    _searchResults = [];
+    _error = null;
+    notifyListeners();
+  }
+  
+  /// Clean up resources when the provider is disposed
   @override
   void dispose() {
     _locationUpdateTimer?.cancel();
-    // Dispose the controller when the provider is disposed
-    _controllerCompleter.future.then((controller) => controller.dispose());
+    _mapController?.dispose();
+    // Don't call dispose() on Places SDK as it's not supported
     super.dispose();
   }
 }

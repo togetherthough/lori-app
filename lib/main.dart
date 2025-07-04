@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:lori/app/core/service_locator.dart';
+import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:lori/app/presentation/app.dart';
 import 'package:lori/app/presentation/providers/auth_provider.dart';
 import 'package:lori/app/presentation/providers/location_provider.dart';
@@ -8,8 +9,24 @@ import 'package:lori/app/presentation/providers/report_provider.dart';
 import 'package:lori/app/presentation/providers/settings_provider.dart';
 import 'package:provider/provider.dart';
 
-void main() async {
+Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+
+  // Load environment variables (optional in dev)
+  try {
+    await dotenv.load(fileName: '.env');
+    // Print the API key (first few chars only for security)
+    final apiKey = dotenv.env['PLACES_API_KEY'] ?? 'not found';
+    if (apiKey != 'not found') {
+      final previewLength = apiKey.length > 4 ? 4 : apiKey.length;
+      debugPrint('dotenv: .env loaded successfully. API key starts with: ${apiKey.substring(0, previewLength)}...');
+    } else {
+      debugPrint('dotenv: .env loaded but PLACES_API_KEY not found!');
+    }
+  } catch (e) {
+    // .env may be absent in CI or fresh clone; log and continue.
+    debugPrint('dotenv: .env file not found – continuing without it. Error: $e');
+  }
   
   // Set preferred orientations
   SystemChrome.setPreferredOrientations([

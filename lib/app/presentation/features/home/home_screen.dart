@@ -22,6 +22,8 @@ class _HomeScreenState extends State<HomeScreen> {
   Timer? _emergencyPressTimer;
   bool _isEmergencyButtonPressed = false;
 
+  final TextEditingController _searchController = TextEditingController();
+
   final String _emergencyPhoneNumber = "911"; // Default emergency number, can be changed based on location
   @override
   void initState() {
@@ -41,12 +43,115 @@ class _HomeScreenState extends State<HomeScreen> {
       });
     });
   }
-  final TextEditingController _searchController = TextEditingController();
+
+  // Debouncer for search typing
+  Timer? _debounceTimer;
+  
+  // Search handler with debounce
+  Future<void> _searchInMap(String query) async {
+    if (query.trim().isEmpty) return;
+
+    final locationProvider = Provider.of<LocationProvider>(context, listen: false);
+
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(content: Text('Searching...'), duration: Duration(seconds: 1)),
+    );
+
+    final success = await locationProvider.searchPlace(query);
+    if (!success) {
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(locationProvider.error ?? 'Search failed')),
+        );
+      }
+      return;
+    }
+
+    if (locationProvider.searchResults.length > 1 && context.mounted) {
+      _showResultsSheet(locationProvider.searchResults);
+    }
+  }
+  
+  // Handle search input changes with debounce
+  void _onSearchChanged(String query) {
+    // Cancel any previous timer
+    if (_debounceTimer?.isActive ?? false) {
+      _debounceTimer!.cancel();
+    }
+    
+    // Set a new timer
+    _debounceTimer = Timer(const Duration(milliseconds: 300), () {
+      if (query.trim().isNotEmpty) {
+        final locationProvider = Provider.of<LocationProvider>(context, listen: false);
+        locationProvider.searchPlace(query);
+      }
+    });
+  }
+
+  void _showResultsSheet(List<dynamic> results) {
+    showModalBottomSheet(
+      context: context,
+      builder: (_) => ListView.builder(
+        itemCount: results.length,
+        itemBuilder: (context, index) {
+          final prediction = results[index];
+          
+          // Check if this is a Map (from mock data) or AutocompletePrediction (from Places SDK)
+          String title;
+          String subtitle;
+          
+          if (prediction is Map<String, dynamic>) {
+            // Handle map format (for mock data)
+            title = prediction['description'] ?? 'No description';
+            subtitle = ''; // No secondary text available in our mock data
+          } else {
+            // Handle AutocompletePrediction objects (from Places SDK)
+            // Check if fullText exists using safe access
+            try {
+              title = prediction?.fullText ?? 'No description';
+              subtitle = prediction?.secondaryText ?? '';
+            } catch (e) {
+              // Fallback if properties don't exist
+              title = 'Location result';
+              subtitle = '';
+            }
+          }
+          
+          return ListTile(
+            title: Text(title, maxLines: 2, overflow: TextOverflow.ellipsis),
+            subtitle: subtitle.isNotEmpty ? Text(subtitle, maxLines: 1, overflow: TextOverflow.ellipsis) : null,
+            onTap: () {
+              final provider = Provider.of<LocationProvider>(context, listen: false);
+              
+              // Handle both data types
+              if (prediction is Map<String, dynamic>) {
+                provider.selectSearchResult2(prediction);
+              } else {
+                try {
+                  provider.selectSearchResult(prediction);
+                } catch (e) {
+                  // Fallback to using map-based API if the object format doesn't match
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    const SnackBar(content: Text('Error accessing location details')),
+                  );
+                }
+              }
+              
+              Navigator.pop(context);
+              // Clear search field after selection
+              _searchController.clear();
+            },
+          );
+        },
+      ),
+    );
+  }
 
   @override
   void dispose() {
     _searchController.dispose();
     _emergencyPressTimer?.cancel();
+    _debounceTimer?.cancel();
     super.dispose();
   }
 
@@ -132,6 +237,9 @@ class _HomeScreenState extends State<HomeScreen> {
                         contentPadding: EdgeInsets.symmetric(vertical: 12),
                       ),
                       style: const TextStyle(color: AppColors.mainText),
+                      onChanged: _onSearchChanged,
+                      onSubmitted: _searchInMap,
+                      textInputAction: TextInputAction.search,
                     ),
                   ),
                 ),

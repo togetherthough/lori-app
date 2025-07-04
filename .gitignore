@@ -32,6 +32,9 @@ android/.gradle
 android/app/build/
 
 # Gradle files
+# Environment files
+.env
+.env.*
 .gradle/
 captures/
 local.properties
