@@ -147,28 +147,29 @@ class _HomeScreenState extends State<HomeScreen> {
             top: MediaQuery.of(context).padding.top + 16,
             left: 16,
             right: 16,
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Container(
-                  decoration: BoxDecoration(
-                    color: AppColors.buttonBackground,
-                    borderRadius: BorderRadius.circular(24),
-                    boxShadow: [
-                      BoxShadow(
-                        color: Colors.black.withOpacity(0.1),
-                        blurRadius: 8,
-                        offset: const Offset(0, 2),
-                      ),
-                    ],
-                  ),
+                Expanded(
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      Row(
-                        children: [
-                          Expanded(
-                            child: TextField(
+                      Container(
+                        decoration: BoxDecoration(
+                          color: AppColors.buttonBackground,
+                          borderRadius: BorderRadius.circular(24),
+                          boxShadow: [
+                            BoxShadow(
+                              color: Colors.black.withOpacity(0.1),
+                              blurRadius: 8,
+                              offset: const Offset(0, 2),
+                            ),
+                          ],
+                        ),
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            TextField(
                               controller: _searchController,
                               decoration: const InputDecoration(
                                 hintText: 'Search for places...',
@@ -185,56 +186,91 @@ class _HomeScreenState extends State<HomeScreen> {
                               },
                               textInputAction: TextInputAction.search,
                             ),
-                          ),
-                          // Profile icon button
-                          Padding(
-                            padding: const EdgeInsets.only(right: 8.0),
-                            child: CircleAvatar(
-                              backgroundColor: Colors.transparent,
-                              radius: 24,
-                              child: IconButton(
-                                icon: authProvider.currentUser?.profileImageUrl != null
-                                    ? ClipOval(
-                                        child: Image.network(
-                                          authProvider.currentUser!.profileImageUrl!,
-                                          width: 48,
-                                          height: 48,
-                                          fit: BoxFit.cover,
-                                          errorBuilder: (context, error, stackTrace) =>
-                                              const Icon(Icons.person, color: AppColors.mainText),
-                                        ),
-                                      )
-                                    : const Icon(Icons.person, color: AppColors.mainText),
-                                onPressed: () {
-                                  Navigator.pushNamed(context, AppRouter.accountRoute);
-                                },
+                            if (locationProvider.predictions.isNotEmpty)
+                              const Divider(height: 1, color: AppColors.secondaryText),
+                            if (locationProvider.predictions.isNotEmpty)
+                              ConstrainedBox(
+                                constraints: const BoxConstraints(maxHeight: 200),
+                                child: ListView.builder(
+                                  padding: EdgeInsets.zero,
+                                  shrinkWrap: true,
+                                  itemCount: locationProvider.predictions.length > 3 ? 3 : locationProvider.predictions.length,
+                                  itemBuilder: (context, index) {
+                                    final prediction = locationProvider.predictions[index];
+                                    return ListTile(
+                                      title: Text(prediction.fullText, style: const TextStyle(color: AppColors.mainText)),
+                                      onTap: () {
+                                        _onSearchResultSelected(prediction);
+                                      },
+                                    );
+                                  },
+                                ),
                               ),
-                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Column(
+                  children: [
+                    Container(
+                      height: 56, 
+                      width: 56,
+                      decoration: BoxDecoration(
+                        color: AppColors.buttonBackground,
+                        shape: BoxShape.circle,
+                        boxShadow: [
+                          BoxShadow(
+                            color: Colors.black.withOpacity(0.1),
+                            blurRadius: 8,
+                            offset: const Offset(0, 2),
                           ),
                         ],
                       ),
-                      if (locationProvider.predictions.isNotEmpty)
-                        const Divider(height: 1, color: AppColors.secondaryText),
-                      if (locationProvider.predictions.isNotEmpty)
-                        ConstrainedBox(
-                          constraints: const BoxConstraints(maxHeight: 200),
-                          child: ListView.builder(
-                            padding: EdgeInsets.zero,
-                            shrinkWrap: true,
-                            itemCount: locationProvider.predictions.length > 3 ? 3 : locationProvider.predictions.length,
-                            itemBuilder: (context, index) {
-                              final prediction = locationProvider.predictions[index];
-                              return ListTile(
-                                title: Text(prediction.fullText, style: const TextStyle(color: AppColors.mainText)),
-                                onTap: () {
-                                  _onSearchResultSelected(prediction);
-                                },
-                              );
-                            },
+                      child: IconButton(
+                        icon: authProvider.currentUser?.profileImageUrl != null
+                            ? ClipOval(
+                                child: Image.network(
+                                  authProvider.currentUser!.profileImageUrl!,
+                                  width: 56,
+                                  height: 56,
+                                  fit: BoxFit.cover,
+                                  errorBuilder: (context, error, stackTrace) =>
+                                      const Icon(Icons.person, color: AppColors.secondaryText, size: 30),
+                                ),
+                              )
+                            : const Icon(Icons.person, color: AppColors.secondaryText, size: 30),
+                        onPressed: () {
+                          Navigator.pushNamed(context, AppRouter.accountRoute);
+                        },
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                    Container(
+                      height: 56,
+                      width: 56,
+                      decoration: BoxDecoration(
+                        color: AppColors.buttonBackground,
+                        shape: BoxShape.circle,
+                        boxShadow: [
+                          BoxShadow(
+                            color: Colors.black.withOpacity(0.1),
+                            blurRadius: 8,
+                            offset: const Offset(0, 2),
                           ),
-                        ),
-                    ],
-                  ),
+                        ],
+                      ),
+                      child: IconButton(
+                        icon: const Icon(Icons.my_location, color: AppColors.secondaryText, size: 30),
+                        onPressed: () {
+                          final locationProvider = Provider.of<LocationProvider>(context, listen: false);
+                          locationProvider.getCurrentLocation();
+                        },
+                      ),
+                    ),
+                  ],
                 ),
               ],
             ),

@@ -163,7 +163,7 @@ class PlatformMap extends StatelessWidget {
         ),
         markers: _buildGoogleMapMarkers(),
         myLocationEnabled: true,
-        myLocationButtonEnabled: true,
+        myLocationButtonEnabled: false,
         zoomControlsEnabled: false,
         mapToolbarEnabled: true,
         compassEnabled: true,
