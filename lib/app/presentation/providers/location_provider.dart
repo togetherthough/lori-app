@@ -488,6 +488,10 @@ class LocationProvider with ChangeNotifier {
       final lng = latLng.lng;
       final String name = placeResult.place!.name ?? prediction.fullText;
       final String fullAddress = place.address ?? 'No address available';
+
+      // Update provider's location state
+      _latitude = lat;
+      _longitude = lng;
       
       debugPrint('Selected place: $name at $lat, $lng');
 
