@@ -355,7 +355,6 @@ class LocationProvider with ChangeNotifier {
     _searchQuery = query;
     _predictions = [];
     _searchResults = [];
-    notifyListeners();
 
     // Generate a session token if we don't have one
     if (_sessionToken == null) {
