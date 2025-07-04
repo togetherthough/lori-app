@@ -248,6 +248,11 @@ class LocationProvider with ChangeNotifier {
   LatLng _convertToMapsLatLng(places.LatLng placesLatLng) {
     return LatLng(placesLatLng.lat, placesLatLng.lng);
   }
+
+  /// Convert Google Maps LatLng to Places SDK LatLng
+  places.LatLng _convertToPlacesLatLng(LatLng mapsLatLng) {
+    return places.LatLng(lat: mapsLatLng.latitude, lng: mapsLatLng.longitude);
+  }
   
   /// Generate mock location for a search query when Places SDK is not available
   /// This is only for demo purposes when API key is not available
@@ -391,10 +396,26 @@ class LocationProvider with ChangeNotifier {
     }
 
     try {
-      // Use API call with correct parameters
+      // Get the current map view to create a location bias
+      places.LatLngBounds? bias;
+      if (_mapController != null) {
+        try {
+          final LatLngBounds visibleRegion = await _mapController!.getVisibleRegion();
+          bias = places.LatLngBounds(
+            southwest: _convertToPlacesLatLng(visibleRegion.southwest),
+            northeast: _convertToPlacesLatLng(visibleRegion.northeast),
+          );
+          debugPrint('Applying location bias to search');
+        } catch (e) {
+          debugPrint('Could not get visible region for location bias: $e');
+          // Fail silently and proceed without bias
+        }
+      }
+
+      // Use API call with location bias and no country restrictions
       final result = await _places!.findAutocompletePredictions(
         query,
-        countries: const ['us', 'ca'], // Optionally filter by countries
+        locationBias: bias,
       );
       
       _predictions = result.predictions;
