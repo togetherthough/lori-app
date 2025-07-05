@@ -13,6 +13,7 @@ import 'package:permission_handler/permission_handler.dart';
 /// Provider for handling location data and map state
 class LocationProvider with ChangeNotifier {
   GoogleMapController? _mapController;
+  final Completer<GoogleMapController> _controllerCompleter = Completer();
   double _latitude = 37.7749; // Default latitude (San Francisco)
   double _longitude = -122.4194; // Default longitude (San Francisco)
   double _zoom = 15.0;
@@ -111,6 +112,9 @@ class LocationProvider with ChangeNotifier {
   /// Register the map controller when the map is created
   void onMapCreated(GoogleMapController controller) {
     _mapController = controller;
+    if (!_controllerCompleter.isCompleted) {
+      _controllerCompleter.complete(controller);
+    }
   }
 
   /// Update selected marker category
@@ -508,8 +512,7 @@ class LocationProvider with ChangeNotifier {
       // Move camera - convert Places SDK LatLng to Google Maps LatLng
       try {
         debugPrint('Moving camera to selected location');
-        if (_mapController == null) return;
-        final controller = _mapController!;
+        final controller = await _controllerCompleter.future;
         await controller.animateCamera(CameraUpdate.newLatLngZoom(
           LatLng(lat, lng), 15.0
         ));
@@ -570,10 +573,8 @@ class LocationProvider with ChangeNotifier {
 
   /// Moves the camera to the user's current location.
   Future<void> centerOnCurrentLocation() async {
-
     try {
-      if (_mapController == null) return;
-      final controller = _mapController!;
+      final controller = await _controllerCompleter.future;
       controller.animateCamera(CameraUpdate.newCameraPosition(
         CameraPosition(
           target: LatLng(_latitude, _longitude),

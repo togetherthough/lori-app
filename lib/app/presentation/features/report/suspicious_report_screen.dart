@@ -1,14 +1,17 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
-import 'package:google_maps_flutter/google_maps_flutter.dart';
-import 'package:lori/app/data/services/report_service.dart';
-import 'package:lori/app/domain/models/suspicious_activity_report.dart';
+
 import 'package:uuid/uuid.dart';
 import 'package:lori/app/presentation/core/theme/app_colors.dart';
 import 'package:lori/app/presentation/providers/location_provider.dart';
 import 'package:lori/app/presentation/widgets/report_option_button.dart';
 import 'dart:async';
 import 'package:flutter/cupertino.dart';
+import 'dart:convert';
+import 'dart:io';
+import 'package:path_provider/path_provider.dart';
+
+import 'package:geolocator/geolocator.dart';
 
 class SuspiciousReportScreen extends StatefulWidget {
   const SuspiciousReportScreen({super.key});
@@ -478,37 +481,61 @@ class _SuspiciousReportScreenState extends State<SuspiciousReportScreen> {
     });
 
     try {
-      final locationProvider =
-          Provider.of<LocationProvider>(context, listen: false);
-      final reportService = ReportService();
+      final locationProvider = Provider.of<LocationProvider>(context, listen: false);
 
-      final report = SuspiciousActivityReport(
-        id: const Uuid().v4(),
-        timestamp: _selectedDateTime,
-        location: LatLng(locationProvider.latitude, locationProvider.longitude),
-        userId: 'user_placeholder_id', // Placeholder as requested
-        activityType: _selectedOptions.join(', '),
-        reportDetails:
-            'Brief: ${_briefDescController.text}\n\nDetailed: ${_detailedDescController.text}',
-      );
+      // Get current location for filing the report
+      Position position = await Geolocator.getCurrentPosition(
+          desiredAccuracy: LocationAccuracy.high);
 
-      await reportService.saveReport(report);
+      final reportData = {
+        'id': const Uuid().v4(),
+        'user_id': 'user_placeholder_id', // Fake user ID
+        'filed_at': DateTime.now().toIso8601String(), // Time of filing
+        'filing_latitude': position.latitude,
+        'filing_longitude': position.longitude,
+        'incident_timestamp': _selectedDateTime.toIso8601String(),
+        'incident_latitude': locationProvider.latitude,
+        'incident_longitude': locationProvider.longitude,
+        'activity_type': _selectedOptions.join(', '),
+        'brief_description': _briefDescController.text,
+        'detailed_description': _detailedDescController.text,
+      };
+
+      final directory = await getApplicationDocumentsDirectory();
+      final filePath = '${directory.path}/reports.json';
+      debugPrint('Reports are saved to: $filePath');
+      final file = File(filePath);
+
+      List<Map<String, dynamic>> reports = [];
+      if (await file.exists()) {
+        final content = await file.readAsString();
+        if (content.isNotEmpty) {
+          reports = List<Map<String, dynamic>>.from(json.decode(content));
+        }
+      }
+
+      reports.add(reportData);
+      await file.writeAsString(json.encode(reports));
 
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Report submitted successfully'),
-            backgroundColor: AppColors.green,
-          ),
+          const SnackBar(content: Text('Report saved successfully to local file')),
         );
-        // Also update the map with the new marker
-        Provider.of<LocationProvider>(context, listen: false).loadSuspiciousReports();
+
+        _briefDescController.clear();
+        _detailedDescController.clear();
+        setState(() {
+          _selectedOptions.clear();
+          _selectedOptionsMap.updateAll((key, value) => false);
+        });
+
+        // Navigate back to the main page
         Navigator.pop(context);
       }
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Error: ${e.toString()}')),
+          SnackBar(content: Text('Failed to save report: ${e.toString()}')),
         );
       }
     } finally {
