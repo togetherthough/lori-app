@@ -8,6 +8,7 @@ import 'package:lori/app/presentation/providers/location_provider.dart';
 import 'package:lori/app/presentation/providers/report_provider.dart';
 import 'package:lori/app/presentation/providers/settings_provider.dart';
 import 'package:provider/provider.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -26,6 +27,20 @@ Future<void> main() async {
   } catch (e) {
     // .env may be absent in CI or fresh clone; log and continue.
     debugPrint('dotenv: .env file not found – continuing without it. Error: $e');
+  }
+
+  // Initialize Supabase
+  final supabaseUrl = dotenv.env['SUPABASE_URL'];
+  final supabaseAnonKey = dotenv.env['SUPABASE_ANON_KEY'];
+
+  if (supabaseUrl != null && supabaseAnonKey != null) {
+    await Supabase.initialize(
+      url: supabaseUrl,
+      anonKey: supabaseAnonKey,
+    );
+    debugPrint('Supabase initialized successfully.');
+  } else {
+    debugPrint('Supabase credentials not found in .env file. Supabase not initialized.');
   }
   
   // Set preferred orientations

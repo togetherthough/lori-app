@@ -53,25 +53,29 @@ class ReportProvider with ChangeNotifier {
   /// Submit a new report
   Future<Report?> submitReport(Report report) async {
     _isLoading = true;
+    _error = null; // Reset error at the start
     notifyListeners();
-    
+
+    debugPrint('[ReportProvider] Attempting to submit report...');
+
     try {
       final submittedReport = await _reportRepository.submitReport(report);
-      
+      debugPrint('[ReportProvider] Report submitted to repository successfully.');
+
       // Add to user reports
       _userReports.add(submittedReport);
-      
+
       // Add to nearby reports if relevant
       if (_nearbyReports.isNotEmpty) {
         _nearbyReports.add(submittedReport);
       }
-      
+
       _error = null;
-      notifyListeners();
       return submittedReport;
-    } catch (e) {
+    } catch (e, stackTrace) {
       _error = 'Failed to submit report: ${e.toString()}';
-      notifyListeners();
+      debugPrint('[ReportProvider] ERROR: $_error');
+      debugPrint(stackTrace.toString());
       return null;
     } finally {
       _isLoading = false;

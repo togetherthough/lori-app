@@ -1,4 +1,4 @@
-import 'package:lori/app/data/repositories/report_repository_impl.dart';
+import 'package:lori/app/data/repositories/supabase_report_repository.dart';
 import 'package:lori/app/data/services/api_service.dart';
 import 'package:lori/app/data/services/api_service_impl.dart';
 import 'package:lori/app/data/services/local_storage_service.dart';
@@ -38,7 +38,7 @@ class ServiceLocator {
     _apiService = ApiServiceImpl();
     
     // Initialize repositories
-    _reportRepository = ReportRepositoryImpl(_apiService, _localStorageService);
+        _reportRepository = SupabaseReportRepository();
     
     // Initialize providers
     _authProvider = AuthProvider(_apiService, _localStorageService);

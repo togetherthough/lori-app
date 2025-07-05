@@ -1,0 +1,73 @@
+import 'dart:convert';
+import 'package:flutter/foundation.dart';
+import 'package:lori/app/domain/models/report.dart';
+import 'package:lori/app/domain/repositories/report_repository.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
+
+class SupabaseReportRepository implements ReportRepository {
+  // Get the Supabase client on-demand to prevent crashes on startup if
+  // Supabase has not been initialized yet.
+  SupabaseClient get _supabase => Supabase.instance.client;
+
+  SupabaseReportRepository();
+
+  @override
+  Future<Report> submitReport(Report report) async {
+    // The `toJson` method in the Report model is almost perfect,
+    // but our table uses 'additional_details' (snake_case) instead of 'additionalDetails'.
+    // We'll create a new map to ensure the keys match the database columns.
+    final reportData = {
+      'id': report.id,
+      'type': report.type.toString(),
+      'title': report.title,
+      'description': report.description,
+      'location': report.location,
+      'timestamp': report.timestamp.toIso8601String(),
+      'status': report.status.toString(),
+      'categories': report.categories,
+      'additional_details': report.additionalDetails,
+    };
+
+    debugPrint('[SupabaseReportRepository] Attempting to insert report...');
+    debugPrint('[SupabaseReportRepository] Data: ${jsonEncode(reportData)}');
+
+    try {
+      await _supabase.from('reports').insert(reportData);
+      debugPrint('[SupabaseReportRepository] Insert successful!');
+
+      // The report was successfully submitted. We can return the original report object
+      // as confirmation. In a more complex scenario, you might want to fetch the
+      // data back from the server to ensure it was stored correctly.
+      return report;
+    } catch (e, stackTrace) {
+      debugPrint('[SupabaseReportRepository] ERROR: Caught exception: ${e.toString()}');
+      debugPrint(stackTrace.toString());
+      rethrow;
+    }
+  }
+
+  @override
+  Future<bool> deleteReport(String id) {
+    throw UnimplementedError('deleteReport has not been implemented yet.');
+  }
+
+  @override
+  Future<List<Report>> getNearbyReports(double latitude, double longitude, double radiusInKm) {
+    throw UnimplementedError('getNearbyReports has not been implemented yet.');
+  }
+
+  @override
+  Future<Report?> getReportById(String id) {
+    throw UnimplementedError('getReportById has not been implemented yet.');
+  }
+
+  @override
+  Future<List<Report>> getUserReports() {
+    throw UnimplementedError('getUserReports has not been implemented yet.');
+  }
+
+  @override
+  Future<Report> updateReport(Report report) {
+    throw UnimplementedError('updateReport has not been implemented yet.');
+  }
+}

@@ -13,6 +13,9 @@ import 'package:path_provider/path_provider.dart';
 
 import 'package:geolocator/geolocator.dart';
 
+import 'package:lori/app/domain/models/report.dart';
+import 'package:lori/app/presentation/providers/report_provider.dart';
+
 class SuspiciousReportScreen extends StatefulWidget {
   const SuspiciousReportScreen({super.key});
 
@@ -482,60 +485,57 @@ class _SuspiciousReportScreenState extends State<SuspiciousReportScreen> {
 
     try {
       final locationProvider = Provider.of<LocationProvider>(context, listen: false);
+      final reportProvider = Provider.of<ReportProvider>(context, listen: false);
 
       // Get current location for filing the report
-      Position position = await Geolocator.getCurrentPosition(
+      final position = await Geolocator.getCurrentPosition(
           desiredAccuracy: LocationAccuracy.high);
 
-      final reportData = {
-        'id': const Uuid().v4(),
-        'user_id': 'user_placeholder_id', // Fake user ID
-        'filed_at': DateTime.now().toIso8601String(), // Time of filing
-        'filing_latitude': position.latitude,
-        'filing_longitude': position.longitude,
-        'incident_timestamp': _selectedDateTime.toIso8601String(),
-        'incident_latitude': locationProvider.latitude,
-        'incident_longitude': locationProvider.longitude,
-        'activity_type': _selectedOptions.join(', '),
-        'brief_description': _briefDescController.text,
-        'detailed_description': _detailedDescController.text,
-      };
+      final newReport = Report(
+        id: const Uuid().v4(),
+        type: ReportType.suspicious,
+        title: _briefDescController.text,
+        description: _detailedDescController.text,
+        location: _locationController.text,
+        timestamp: _selectedDateTime,
+        status: ReportStatus.pending,
+        categories: _selectedOptions,
+        additionalDetails: {
+          'filing_latitude': position.latitude,
+          'filing_longitude': position.longitude,
+          'incident_latitude': locationProvider.latitude,
+          'incident_longitude': locationProvider.longitude,
+        },
+      );
 
-      final directory = await getApplicationDocumentsDirectory();
-      final filePath = '${directory.path}/reports.json';
-      debugPrint('Reports are saved to: $filePath');
-      final file = File(filePath);
-
-      List<Map<String, dynamic>> reports = [];
-      if (await file.exists()) {
-        final content = await file.readAsString();
-        if (content.isNotEmpty) {
-          reports = List<Map<String, dynamic>>.from(json.decode(content));
-        }
-      }
-
-      reports.add(reportData);
-      await file.writeAsString(json.encode(reports));
+      final submittedReport = await reportProvider.submitReport(newReport);
 
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Report saved successfully to local file')),
-        );
+        if (submittedReport != null) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(content: Text('Report submitted successfully!')),
+          );
 
-        _briefDescController.clear();
-        _detailedDescController.clear();
-        setState(() {
-          _selectedOptions.clear();
-          _selectedOptionsMap.updateAll((key, value) => false);
-        });
+          _briefDescController.clear();
+          _detailedDescController.clear();
+          setState(() {
+            _selectedOptions.clear();
+            _selectedOptionsMap.updateAll((key, value) => false);
+          });
 
-        // Navigate back to the main page
-        Navigator.pop(context);
+          // Navigate back to the main page
+          Navigator.pop(context);
+        } else {
+          // The provider already printed the error, so we just show a generic message
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(content: Text('Failed to submit report. Please try again.')),
+          );
+        }
       }
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Failed to save report: ${e.toString()}')),
+          SnackBar(content: Text('An unexpected error occurred: ${e.toString()}')),
         );
       }
     } finally {
