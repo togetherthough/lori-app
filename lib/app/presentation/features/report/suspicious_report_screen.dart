@@ -8,6 +8,7 @@ import 'package:lori/app/presentation/core/theme/app_colors.dart';
 import 'package:lori/app/presentation/providers/location_provider.dart';
 import 'package:lori/app/presentation/widgets/report_option_button.dart';
 import 'dart:async';
+import 'package:flutter/cupertino.dart';
 
 class SuspiciousReportScreen extends StatefulWidget {
   const SuspiciousReportScreen({super.key});
@@ -21,7 +22,8 @@ class _SuspiciousReportScreenState extends State<SuspiciousReportScreen> {
   final TextEditingController _briefDescController = TextEditingController();
   final TextEditingController _detailedDescController = TextEditingController();
   final TextEditingController _locationController = TextEditingController();
-  final TextEditingController _timeController = TextEditingController();
+  DateTime _selectedDateTime = DateTime.now();
+  bool _isRightNow = true;
   final FocusNode _locationFocusNode = FocusNode();
   Timer? _debounceTimer;
   bool _isSubmitting = false;
@@ -40,9 +42,6 @@ class _SuspiciousReportScreenState extends State<SuspiciousReportScreen> {
   @override
   void initState() {
     super.initState();
-    // Set current time as default
-    _timeController.text = _getCurrentTimeString();
-    
     final locationProvider = Provider.of<LocationProvider>(context, listen: false);
 
     // Set current location as default
@@ -66,43 +65,9 @@ class _SuspiciousReportScreenState extends State<SuspiciousReportScreen> {
     _briefDescController.dispose();
     _detailedDescController.dispose();
     _locationController.dispose();
-    _timeController.dispose();
     _locationFocusNode.dispose();
     _debounceTimer?.cancel();
     super.dispose();
-  }
-  
-  String _getCurrentTimeString() {
-    final now = DateTime.now();
-    final hour = now.hour > 12 ? now.hour - 12 : now.hour;
-    final period = now.hour >= 12 ? 'PM' : 'AM';
-    final minute = now.minute.toString().padLeft(2, '0');
-    final month = _getMonthName(now.month);
-    return '$hour:$minute $period, $month ${now.day}${_getDaySuffix(now.day)}';
-  }
-  
-  String _getMonthName(int month) {
-    const months = [
-      'January', 'February', 'March', 'April', 'May', 'June',
-      'July', 'August', 'September', 'October', 'November', 'December'
-    ];
-    return months[month - 1];
-  }
-  
-  String _getDaySuffix(int day) {
-    if (day >= 11 && day <= 13) {
-      return 'th';
-    }
-    switch (day % 10) {
-      case 1:
-        return 'st';
-      case 2:
-        return 'nd';
-      case 3:
-        return 'rd';
-      default:
-        return 'th';
-    }
   }
 
   @override
@@ -324,13 +289,92 @@ class _SuspiciousReportScreenState extends State<SuspiciousReportScreen> {
                     ),
                   ),
                   const SizedBox(height: 8),
-                  TextField(
-                    controller: _timeController,
-                    style: const TextStyle(color: AppColors.secondaryText),
-                    decoration: const InputDecoration(
-                      hintText: 'e.g., 2:30 PM, January 15th',
-                      prefixIcon: Icon(Icons.access_time, color: AppColors.secondaryText),
-                    ),
+                  CheckboxListTile(
+                    title: const Text("Right now"),
+                    value: _isRightNow,
+                    onChanged: (bool? value) {
+                      setState(() {
+                        _isRightNow = value!;
+                        if (_isRightNow) {
+                          _selectedDateTime = DateTime.now();
+                        }
+                      });
+                    },
+                    controlAffinity: ListTileControlAffinity.leading,
+                    contentPadding: EdgeInsets.zero,
+                  ),
+                  if (!_isRightNow)
+                  Column(
+                    children: [
+                      CalendarDatePicker(
+                        initialDate: _selectedDateTime,
+                        firstDate: DateTime(2020),
+                        lastDate: DateTime.now(),
+                        onDateChanged: (newDate) {
+                          setState(() {
+                            _selectedDateTime = DateTime(
+                              newDate.year,
+                              newDate.month,
+                              newDate.day,
+                              _selectedDateTime.hour,
+                              _selectedDateTime.minute,
+                            );
+                          });
+                        },
+                      ),
+                      const SizedBox(height: 16),
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          const Text('Time: ', style: TextStyle(fontSize: 16)),
+                          SizedBox(
+                            width: 70,
+                            height: 150,
+                            child: CupertinoPicker(
+                              itemExtent: 40,
+                              scrollController: FixedExtentScrollController(initialItem: _selectedDateTime.hour),
+                              onSelectedItemChanged: (int hour) {
+                                setState(() {
+                                  _selectedDateTime = DateTime(
+                                    _selectedDateTime.year,
+                                    _selectedDateTime.month,
+                                    _selectedDateTime.day,
+                                    hour,
+                                    _selectedDateTime.minute,
+                                  );
+                                });
+                              },
+                              children: List<Widget>.generate(24, (int index) {
+                                return Center(child: Text(index.toString().padLeft(2, '0')));
+                              }),
+                            ),
+                          ),
+                          const Text(':', style: TextStyle(fontSize: 24, fontWeight: FontWeight.bold)),
+                          SizedBox(
+                            width: 70,
+                            height: 150,
+                            child: CupertinoPicker(
+                              itemExtent: 40,
+                              scrollController: FixedExtentScrollController(initialItem: _selectedDateTime.minute ~/ 15),
+                              onSelectedItemChanged: (int index) {
+                                setState(() {
+                                  _selectedDateTime = DateTime(
+                                    _selectedDateTime.year,
+                                    _selectedDateTime.month,
+                                    _selectedDateTime.day,
+                                    _selectedDateTime.hour,
+                                    index * 15,
+                                  );
+                                });
+                              },
+                              children: List<Widget>.generate(4, (int index) {
+                                return Center(child: Text((index * 15).toString().padLeft(2, '0')));
+                              }),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
                   ),
                 ],
               ),
@@ -440,7 +484,7 @@ class _SuspiciousReportScreenState extends State<SuspiciousReportScreen> {
 
       final report = SuspiciousActivityReport(
         id: const Uuid().v4(),
-        timestamp: DateTime.now(),
+        timestamp: _selectedDateTime,
         location: LatLng(locationProvider.latitude, locationProvider.longitude),
         userId: 'user_placeholder_id', // Placeholder as requested
         activityType: _selectedOptions.join(', '),
