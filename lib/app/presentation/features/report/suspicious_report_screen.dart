@@ -1,10 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
-import 'package:lori/app/domain/models/report.dart';
+import 'package:google_maps_flutter/google_maps_flutter.dart';
+import 'package:lori/app/data/services/report_service.dart';
+import 'package:lori/app/domain/models/suspicious_activity_report.dart';
+import 'package:uuid/uuid.dart';
 import 'package:lori/app/presentation/core/theme/app_colors.dart';
 import 'package:lori/app/presentation/providers/location_provider.dart';
-import 'package:lori/app/presentation/providers/report_provider.dart';
 import 'package:lori/app/presentation/widgets/report_option_button.dart';
+import 'dart:async';
 
 class SuspiciousReportScreen extends StatefulWidget {
   const SuspiciousReportScreen({super.key});
@@ -19,7 +22,10 @@ class _SuspiciousReportScreenState extends State<SuspiciousReportScreen> {
   final TextEditingController _detailedDescController = TextEditingController();
   final TextEditingController _locationController = TextEditingController();
   final TextEditingController _timeController = TextEditingController();
+  final FocusNode _locationFocusNode = FocusNode();
+  Timer? _debounceTimer;
   bool _isSubmitting = false;
+  bool _isSelectingLocation = false;
 
   final Map<String, bool> _selectedOptionsMap = {
     'Suspicious Person': false,
@@ -37,10 +43,21 @@ class _SuspiciousReportScreenState extends State<SuspiciousReportScreen> {
     // Set current time as default
     _timeController.text = _getCurrentTimeString();
     
+    final locationProvider = Provider.of<LocationProvider>(context, listen: false);
+
     // Set current location as default
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      final locationProvider = Provider.of<LocationProvider>(context, listen: false);
-      _locationController.text = 'Near ${locationProvider.latitude.toStringAsFixed(4)}, ${locationProvider.longitude.toStringAsFixed(4)}';
+    _locationController.text = 'Near ${locationProvider.latitude.toStringAsFixed(4)}, ${locationProvider.longitude.toStringAsFixed(4)}';
+
+    _locationFocusNode.addListener(() {
+      if (_locationFocusNode.hasFocus) {
+        _locationController.clear();
+      }
+    });
+
+    _locationController.addListener(() {
+      if (!_isSelectingLocation) {
+        _onSearchChanged(_locationController.text);
+      }
     });
   }
 
@@ -50,6 +67,8 @@ class _SuspiciousReportScreenState extends State<SuspiciousReportScreen> {
     _detailedDescController.dispose();
     _locationController.dispose();
     _timeController.dispose();
+    _locationFocusNode.dispose();
+    _debounceTimer?.cancel();
     super.dispose();
   }
   
@@ -252,13 +271,47 @@ class _SuspiciousReportScreenState extends State<SuspiciousReportScreen> {
                     ),
                   ),
                   const SizedBox(height: 8),
-                  TextField(
-                    controller: _locationController,
-                    style: const TextStyle(color: AppColors.secondaryText),
-                    decoration: const InputDecoration(
-                      hintText: 'e.g., 123 Main St, Apt 4A',
-                      prefixIcon: Icon(Icons.location_on_outlined, color: AppColors.secondaryText),
-                    ),
+                  Consumer<LocationProvider>(
+                    builder: (context, locationProvider, child) {
+                      return Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          TextField(
+                            controller: _locationController,
+                            focusNode: _locationFocusNode,
+                            style: const TextStyle(color: AppColors.secondaryText),
+                            decoration: const InputDecoration(
+                              hintText: 'e.g., 123 Main St, Apt 4A',
+                              prefixIcon: Icon(Icons.location_on_outlined, color: AppColors.secondaryText),
+                            ),
+                          ),
+                          if (locationProvider.searchResults.isNotEmpty)
+                            Container(
+                              height: 200,
+                              decoration: BoxDecoration(
+                                color: AppColors.buttonBackground,
+                                borderRadius: BorderRadius.circular(8),
+                              ),
+                              child: ListView.builder(
+                                padding: EdgeInsets.zero,
+                                itemCount: locationProvider.searchResults.length,
+                                itemBuilder: (context, index) {
+                                  final result = locationProvider.searchResults[index];
+                                  return ListTile(
+                                    title: Text(
+                                      result['description'] ?? 'No description',
+                                      style: const TextStyle(color: AppColors.secondaryText),
+                                    ),
+                                    onTap: () {
+                                      _onSearchResultSelected(result);
+                                    },
+                                  );
+                                },
+                              ),
+                            ),
+                        ],
+                      );
+                    },
                   ),
                   const SizedBox(height: 16),
                   
@@ -307,6 +360,48 @@ class _SuspiciousReportScreenState extends State<SuspiciousReportScreen> {
     );
   }
 
+  void _onSearchChanged(String query) {
+    if (_debounceTimer?.isActive ?? false) _debounceTimer!.cancel();
+    _debounceTimer = Timer(const Duration(milliseconds: 300), () {
+      if (query.isNotEmpty) {
+        Provider.of<LocationProvider>(context, listen: false).searchPlace(query);
+      } else {
+        Provider.of<LocationProvider>(context, listen: false).clearSearch();
+      }
+    });
+  }
+
+  void _onSearchResultSelected(dynamic prediction) {
+    final provider = Provider.of<LocationProvider>(context, listen: false);
+
+    _isSelectingLocation = true;
+
+    if (prediction is Map<String, dynamic>) {
+      provider.selectSearchResult2(prediction);
+      _locationController.text = prediction['description'] ?? '';
+    } else {
+      try {
+        provider.selectSearchResult(prediction);
+        _locationController.text = prediction.description;
+      } catch (e) {
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(content: Text('Error accessing location details')),
+          );
+        }
+      }
+    }
+
+    provider.clearSearch();
+    FocusScope.of(context).unfocus();
+
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) {
+        _isSelectingLocation = false;
+      }
+    });
+  }
+
   void _toggleOption(String option) {
     setState(() {
       _selectedOptionsMap[option] = !_selectedOptionsMap[option]!;
@@ -333,47 +428,38 @@ class _SuspiciousReportScreenState extends State<SuspiciousReportScreen> {
       );
       return;
     }
-    
+
     setState(() {
       _isSubmitting = true;
     });
-    
+
     try {
-      final locationProvider = Provider.of<LocationProvider>(context, listen: false);
-      final reportProvider = Provider.of<ReportProvider>(context, listen: false);
-      
-      // Create report object
-      final report = Report(
-        id: 'temp_${DateTime.now().millisecondsSinceEpoch}',
-        type: ReportType.suspicious,
-        title: _briefDescController.text,
-        description: _detailedDescController.text,
-        location: _locationController.text,
+      final locationProvider =
+          Provider.of<LocationProvider>(context, listen: false);
+      final reportService = ReportService();
+
+      final report = SuspiciousActivityReport(
+        id: const Uuid().v4(),
         timestamp: DateTime.now(),
-        status: ReportStatus.pending,
-        categories: _selectedOptions,
-        additionalDetails: {
-          'latitude': locationProvider.latitude,
-          'longitude': locationProvider.longitude,
-          'reportedTime': _timeController.text,
-        },
+        location: LatLng(locationProvider.latitude, locationProvider.longitude),
+        userId: 'user_placeholder_id', // Placeholder as requested
+        activityType: _selectedOptions.join(', '),
+        reportDetails:
+            'Brief: ${_briefDescController.text}\n\nDetailed: ${_detailedDescController.text}',
       );
-      
-      // Submit report
-      final submittedReport = await reportProvider.submitReport(report);
-      
-      if (submittedReport != null && mounted) {
+
+      await reportService.saveReport(report);
+
+      if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
             content: Text('Report submitted successfully'),
             backgroundColor: AppColors.green,
           ),
         );
+        // Also update the map with the new marker
+        Provider.of<LocationProvider>(context, listen: false).loadSuspiciousReports();
         Navigator.pop(context);
-      } else if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(reportProvider.error ?? 'Failed to submit report')),
-        );
       }
     } catch (e) {
       if (mounted) {

@@ -6,6 +6,8 @@ import 'dart:math' as math;
 import 'package:flutter_google_places_sdk/flutter_google_places_sdk.dart' as places;
 import 'package:uuid/uuid.dart';
 import 'package:geolocator/geolocator.dart';
+import 'package:lori/app/data/services/report_service.dart';
+import 'package:lori/app/domain/models/suspicious_activity_report.dart';
 import 'package:permission_handler/permission_handler.dart';
 
 /// Provider for handling location data and map state
@@ -76,6 +78,7 @@ class LocationProvider with ChangeNotifier {
 
     // Add some mock emergency reports
     _addMockEmergencyReports();
+    loadSuspiciousReports();
   }
   
   // Getters for state
@@ -99,8 +102,8 @@ class LocationProvider with ChangeNotifier {
     // For now, we're using the default marker with different hues
     _markerIcons = {
       'general': BitmapDescriptor.defaultMarkerWithHue(BitmapDescriptor.hueAzure),
-      'emergency': BitmapDescriptor.defaultMarkerWithHue(BitmapDescriptor.hueRed),
       'suspicious': BitmapDescriptor.defaultMarkerWithHue(BitmapDescriptor.hueOrange),
+      'emergency': BitmapDescriptor.defaultMarkerWithHue(BitmapDescriptor.hueRed),
       'resolved': BitmapDescriptor.defaultMarkerWithHue(BitmapDescriptor.hueGreen),
     };
   }
@@ -195,35 +198,12 @@ class LocationProvider with ChangeNotifier {
     String? type,
     Map<String, dynamic>? metadata,
   }) {
-    // Add marker data to list
-    final markerData = {
-      'id': id,
-      'latitude': lat,
-      'longitude': lng,
-      'title': title ?? 'Marker',
-      'snippet': snippet,
-      'type': type ?? _selectedMarkerCategory,
-      'metadata': metadata,
-      'timestamp': DateTime.now().toIso8601String(),
-    };
-    
-    // Check if marker with same id exists
-    final existingIndex = _markers.indexWhere((m) => m['id'] == id);
-    if (existingIndex >= 0) {
-      _markers[existingIndex] = markerData;
-    } else {
-      _markers.add(markerData);
-    }
-    
-    // Get icon based on marker type
     final markerType = type ?? _selectedMarkerCategory;
-    final BitmapDescriptor icon = _markerIcons[markerType] ?? 
-        BitmapDescriptor.defaultMarkerWithHue(BitmapDescriptor.hueRed);
-    
-    // Remove existing marker with same ID if it exists
+    final BitmapDescriptor icon = _markerIcons[markerType] ??
+        BitmapDescriptor.defaultMarker;
+
+    // Add or update the marker in the set
     _googleMapMarkers.removeWhere((m) => m.markerId.value == id);
-    
-    // Add new marker
     _googleMapMarkers.add(
       Marker(
         markerId: MarkerId(id),
@@ -233,16 +213,31 @@ class LocationProvider with ChangeNotifier {
           snippet: snippet,
         ),
         icon: icon,
-      )
+      ),
     );
-    
     notifyListeners();
+  }
+
+  Future<void> loadSuspiciousReports() async {
+    final reportService = ReportService();
+    final reports = await reportService.loadReports();
+    for (final report in reports) {
+      addMarker(
+        report.id,
+        report.location.latitude,
+        report.location.longitude,
+        title: report.activityType,
+        snippet: report.reportDetails,
+        type: 'suspicious',
+      );
+    }
   }
 
   /// Generate a new session token for Places API requests
   void _generateSessionToken() {
     _sessionToken = const Uuid().v4();
   }
+
   
   /// Convert Places SDK LatLng to Google Maps LatLng
   LatLng _convertToMapsLatLng(places.LatLng placesLatLng) {

@@ -38,6 +38,7 @@ class _HomeScreenState extends State<HomeScreen> {
           locationProvider.latitude,
           locationProvider.longitude,
         );
+        locationProvider.loadSuspiciousReports();
       });
     });
   }
