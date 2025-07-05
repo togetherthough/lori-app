@@ -29,16 +29,22 @@ class _HomeScreenState extends State<HomeScreen> {
   @override
   void initState() {
     super.initState();
+    // Defer the execution until after the first frame is built.
     WidgetsBinding.instance.addPostFrameCallback((_) {
+      // Use listen: false to prevent the widget from rebuilding when the provider notifies listeners.
       final locationProvider = Provider.of<LocationProvider>(context, listen: false);
       final reportProvider = Provider.of<ReportProvider>(context, listen: false);
 
-      locationProvider.getCurrentLocation().then((_) {
-        reportProvider.loadNearbyReports(
-          locationProvider.latitude,
-          locationProvider.longitude,
-        );
-        locationProvider.loadSuspiciousReports();
+      // Asynchronously initialize the location provider.
+      locationProvider.init().then((_) {
+        // After the location is available, load the nearby reports.
+        // Check if the widget is still mounted before accessing the context or state.
+        if (mounted) {
+          reportProvider.loadNearbyReports(
+            locationProvider.latitude,
+            locationProvider.longitude,
+          );
+        }
       });
     });
   }

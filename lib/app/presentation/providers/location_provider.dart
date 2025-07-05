@@ -48,12 +48,12 @@ class LocationProvider with ChangeNotifier {
 
   LocationProvider() {
     _initMarkerIcons();
-    
+
     // Initialize Places SDK if API key is available
     try {
       final apiKey = _placesApiKey;
       debugPrint('Initializing Places SDK with API key: ${apiKey.isNotEmpty ? "${apiKey.substring(0, apiKey.length > 4 ? 4 : apiKey.length)}..." : "<empty>"}');
-      
+
       if (apiKey.isNotEmpty) {
         _places = places.FlutterGooglePlacesSdk(apiKey);
         debugPrint('Places SDK initialized successfully');
@@ -65,21 +65,30 @@ class LocationProvider with ChangeNotifier {
       debugPrint('Error initializing Places SDK: ${e.toString()}');
       _error = 'Error initializing map services. Please try again later.';
     }
-    
+
     // Generate initial session token
     _generateSessionToken();
 
-    // Get initial location
-    getCurrentLocation();
-    
     // Start location updates timer (in a real app, this would be more sophisticated)
     _locationUpdateTimer = Timer.periodic(const Duration(minutes: 3), (_) {
       _simulateLocationUpdate();
     });
+  }
 
-    // Add some mock emergency reports
+  /// Initializes the provider by fetching the current location and loading reports.
+  /// This should be called after the provider is created, e.g., in initState of a widget.
+  ///
+  /// Example usage in a StatefulWidget:
+  /// @override
+  /// void initState() {
+  ///   super.initState();
+  ///   // Use listen: false to avoid rebuilding the widget tree during initialization.
+  ///   Provider.of<LocationProvider>(context, listen: false).init();
+  /// }
+  Future<void> init() async {
+    await getCurrentLocation();
+    await loadSuspiciousReports();
     _addMockEmergencyReports();
-    loadSuspiciousReports();
   }
   
   // Getters for state
