@@ -15,6 +15,8 @@ class ReportProvider with ChangeNotifier {
   
   List<Report> get userReports => _userReports;
   List<Report> get nearbyReports => _nearbyReports;
+  List<Report> _allReports = [];
+  List<Report> get allReports => _allReports;
   bool get isLoading => _isLoading;
   String? get error => _error;
   
@@ -51,6 +53,26 @@ class ReportProvider with ChangeNotifier {
   }
   
   /// Submit a new report
+  Future<void> loadAllReports() async {
+    _isLoading = true;
+    notifyListeners();
+
+    debugPrint('[ReportProvider] Loading all reports...');
+
+    try {
+      _allReports = await _reportRepository.getAllReports();
+      _error = null;
+      debugPrint('[ReportProvider] Successfully loaded ${_allReports.length} reports.');
+    } catch (e, stackTrace) {
+      _error = 'Failed to load all reports: ${e.toString()}';
+      debugPrint('[ReportProvider] ERROR: $_error');
+      debugPrint(stackTrace.toString());
+    } finally {
+      _isLoading = false;
+      notifyListeners();
+    }
+  }
+
   Future<Report?> submitReport(Report report) async {
     _isLoading = true;
     _error = null; // Reset error at the start

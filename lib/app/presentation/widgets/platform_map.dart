@@ -213,47 +213,55 @@ class PlatformMap extends StatelessWidget {
     // Add all other markers
     for (final marker in markers!) {
       final id = marker['id']?.toString() ?? UniqueKey().toString();
-      final lat = marker['latitude'] as double;
-      final lng = marker['longitude'] as double;
-      final title = marker['title'] as String?;
-      final snippet = marker['snippet'] as String?;
-      final type = marker['type'] as String?;
-      
-      // Determine marker color based on type
-      BitmapDescriptor icon;
-      switch (type) {
-        case 'emergency':
-          icon = BitmapDescriptor.defaultMarkerWithHue(BitmapDescriptor.hueRed);
-          break;
-        case 'suspicious':
-          icon = BitmapDescriptor.defaultMarkerWithHue(BitmapDescriptor.hueOrange);
-          break;
-        case 'resolved':
-          icon = BitmapDescriptor.defaultMarkerWithHue(BitmapDescriptor.hueGreen);
-          break;
-        default:
-          icon = BitmapDescriptor.defaultMarkerWithHue(BitmapDescriptor.hueAzure);
+
+      // Safely parse coordinates to prevent crashes from bad data
+      final dynamic latVal = marker['latitude'];
+      final dynamic lngVal = marker['longitude'];
+
+      if (latVal is double && lngVal is double) {
+        final title = marker['title'] as String?;
+        final snippet = marker['snippet'] as String?;
+        final type = marker['type'] as String?;
+
+        // Determine marker color based on type
+        BitmapDescriptor icon;
+        switch (type) {
+          case 'emergency':
+            icon = BitmapDescriptor.defaultMarkerWithHue(BitmapDescriptor.hueRed);
+            break;
+          case 'suspicious':
+            icon = BitmapDescriptor.defaultMarkerWithHue(BitmapDescriptor.hueOrange);
+            break;
+          case 'resolved':
+            icon = BitmapDescriptor.defaultMarkerWithHue(BitmapDescriptor.hueGreen);
+            break;
+          default:
+            icon = BitmapDescriptor.defaultMarkerWithHue(BitmapDescriptor.hueAzure);
+        }
+
+        result.add(Marker(
+          markerId: MarkerId(id),
+          position: LatLng(latVal, lngVal),
+          infoWindow: InfoWindow(
+            title: title ?? 'Marker',
+            snippet: snippet,
+          ),
+          icon: icon,
+          onTap: () {
+            if (onMarkerTap != null) {
+              // We don't have a reference to the marker object here,
+              // but we can construct one to pass to the callback
+              onMarkerTap!(Marker(
+                markerId: MarkerId(id),
+                position: LatLng(latVal, lngVal),
+              ));
+            }
+          },
+        ));
+      } else {
+        debugPrint('Skipping marker with id "$id" due to invalid or null coordinates.');
+        debugPrint('Problematic marker data: $marker');
       }
-      
-      result.add(Marker(
-        markerId: MarkerId(id),
-        position: LatLng(lat, lng),
-        infoWindow: InfoWindow(
-          title: title ?? 'Marker',
-          snippet: snippet,
-        ),
-        icon: icon,
-        onTap: () {
-          if (onMarkerTap != null) {
-            // We don't have a reference to the marker object here,
-            // but we can construct one to pass to the callback
-            onMarkerTap!(Marker(
-              markerId: MarkerId(id),
-              position: LatLng(lat, lng),
-            ));
-          }
-        },
-      ));
     }
     
     return result;

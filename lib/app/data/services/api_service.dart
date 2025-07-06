@@ -22,6 +22,7 @@ abstract class ApiService {
   Future<Report> updateReport(Report report);
   Future<bool> deleteReport(String id);
   Future<List<Report>> getNearbyReports(double latitude, double longitude, double radiusInKm);
+  Future<List<Report>> getAllReports();
   
   /// Notification methods
   Future<bool> updateNotificationSettings(Map<String, bool> settings);

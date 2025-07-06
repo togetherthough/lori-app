@@ -67,6 +67,30 @@ class SupabaseReportRepository implements ReportRepository {
   }
 
   @override
+  Future<List<Report>> getAllReports() async {
+    debugPrint('[SupabaseReportRepository] Fetching all reports...');
+    try {
+      final response = await _supabase.from('reports').select();
+
+      if (response.isEmpty) {
+        debugPrint('[SupabaseReportRepository] No reports found.');
+        return [];
+      }
+
+      final reports = (response as List)
+          .map((reportData) => Report.fromJson(reportData))
+          .toList();
+
+      debugPrint('[SupabaseReportRepository] Successfully fetched ${reports.length} reports.');
+      return reports;
+    } catch (e, stackTrace) {
+      debugPrint('[SupabaseReportRepository] ERROR fetching reports: ${e.toString()}');
+      debugPrint(stackTrace.toString());
+      rethrow;
+    }
+  }
+
+  @override
   Future<Report> updateReport(Report report) {
     throw UnimplementedError('updateReport has not been implemented yet.');
   }

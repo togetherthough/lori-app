@@ -6,8 +6,6 @@ import 'dart:math' as math;
 import 'package:flutter_google_places_sdk/flutter_google_places_sdk.dart' as places;
 import 'package:uuid/uuid.dart';
 import 'package:geolocator/geolocator.dart';
-import 'package:lori/app/data/services/report_service.dart';
-import 'package:lori/app/domain/models/suspicious_activity_report.dart';
 import 'package:permission_handler/permission_handler.dart';
 
 /// Provider for handling location data and map state
@@ -87,8 +85,8 @@ class LocationProvider with ChangeNotifier {
   /// }
   Future<void> init() async {
     await getCurrentLocation();
-    await loadSuspiciousReports();
-    _addMockEmergencyReports();
+    // The following methods are now handled in home_screen.dart to ensure proper data handling.
+    // await loadSuspiciousReports(); 
   }
   
   // Getters for state
@@ -184,6 +182,7 @@ class LocationProvider with ChangeNotifier {
       // 3. Get current position
       Position position = await Geolocator.getCurrentPosition(
         desiredAccuracy: LocationAccuracy.high,
+        timeLimit: const Duration(seconds: 15),
       );
 
       _latitude = position.latitude;
@@ -192,8 +191,7 @@ class LocationProvider with ChangeNotifier {
 
       debugPrint('Fetched current location: $_latitude, $_longitude');
 
-      // Optionally, move camera to new location
-      centerOnCurrentLocation();
+
 
     } catch (e) {
       debugPrint('Error getting current location: ${e.toString()}');
@@ -215,7 +213,7 @@ class LocationProvider with ChangeNotifier {
     final BitmapDescriptor icon = _markerIcons[markerType] ??
         BitmapDescriptor.defaultMarker;
 
-    // Add or update the marker in the set
+    // Add or update the marker in the Google Maps specific set
     _googleMapMarkers.removeWhere((m) => m.markerId.value == id);
     _googleMapMarkers.add(
       Marker(
@@ -228,22 +226,20 @@ class LocationProvider with ChangeNotifier {
         icon: icon,
       ),
     );
-    notifyListeners();
-  }
 
-  Future<void> loadSuspiciousReports() async {
-    final reportService = ReportService();
-    final reports = await reportService.loadReports();
-    for (final report in reports) {
-      addMarker(
-        report.id,
-        report.location.latitude,
-        report.location.longitude,
-        title: report.activityType,
-        snippet: report.reportDetails,
-        type: 'suspicious',
-      );
-    }
+    // Also add or update the marker in the generic list for PlatformMap
+    _markers.removeWhere((m) => m['id'] == id);
+    _markers.add({
+      'id': id,
+      'lat': lat,
+      'lng': lng,
+      'title': title ?? 'Report',
+      'snippet': snippet ?? '',
+      'type': markerType,
+      if (metadata != null) 'metadata': metadata,
+    });
+
+    notifyListeners();
   }
 
   /// Generate a new session token for Places API requests
@@ -320,40 +316,7 @@ class LocationProvider with ChangeNotifier {
     _longitude += (random.nextDouble() - 0.5) * 0.005;
     notifyListeners();
   }
-  
-  /// Add some mock emergency reports for testing
-  void _addMockEmergencyReports() {
-    // Add a few mock emergency reports around the default location
-    addMarker(
-      'emergency_1', 
-      _latitude + 0.01, 
-      _longitude - 0.005,
-      title: 'Emergency Report #1',
-      snippet: 'Medical emergency reported',
-      type: 'emergency',
-      metadata: {'severity': 'high', 'reporter': 'anonymous'}
-    );
-    
-    addMarker(
-      'suspicious_1', 
-      _latitude - 0.008, 
-      _longitude + 0.01,
-      title: 'Suspicious Activity #1',
-      snippet: 'Unidentified person lurking in parking lot',
-      type: 'suspicious',
-      metadata: {'severity': 'medium', 'reporter': 'John Doe'}
-    );
-    
-    addMarker(
-      'resolved_1', 
-      _latitude - 0.005, 
-      _longitude - 0.008,
-      title: 'Resolved Report #1',
-      snippet: 'Previous incident handled by authorities',
-      type: 'resolved',
-      metadata: {'severity': 'low', 'reporter': 'Jane Smith'}
-    );
-  }
+
 
   /// Search places using Google Places SDK
   Future<bool> searchPlace(String query) async {

@@ -84,6 +84,20 @@ class ReportRepositoryImpl implements ReportRepository {
   }
 
   @override
+  @override
+  Future<List<Report>> getAllReports() async {
+    try {
+      // For now, this assumes an `getAllReports` method exists in your ApiService.
+      // If not, this would need to be created.
+      final reports = await _apiService.getAllReports();
+      await _localStorageService.cacheReports(reports);
+      return reports;
+    } catch (e) {
+      return await _localStorageService.getCachedReports();
+    }
+  }
+
+  @override
   Future<List<Report>> getNearbyReports(double latitude, double longitude, double radiusInKm) async {
     try {
       // Try to get nearby reports from API

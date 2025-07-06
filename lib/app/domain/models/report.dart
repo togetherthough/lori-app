@@ -1,3 +1,7 @@
+import 'dart:convert';
+
+import 'package:flutter/foundation.dart';
+
 enum ReportType {
   suspicious,
   emergency
@@ -19,6 +23,8 @@ class Report {
   final ReportStatus status;
   final List<String> categories;
   final Map<String, dynamic>? additionalDetails;
+  final double? incidentLatitude;
+  final double? incidentLongitude;
 
   const Report({
     required this.id,
@@ -30,10 +36,19 @@ class Report {
     required this.status,
     required this.categories,
     this.additionalDetails,
+    this.incidentLatitude,
+    this.incidentLongitude,
   });
 
   // Convert Report to Map for storage
   Map<String, dynamic> toJson() {
+    final Map<String, dynamic> details =
+        additionalDetails != null ? Map.from(additionalDetails!) : {};
+    // We store incident lat/lng as top-level properties on the Report model,
+    // but they are nested in the JSON for serialization.
+    details['incident_latitude'] = incidentLatitude;
+    details['incident_longitude'] = incidentLongitude;
+
     return {
       'id': id,
       'type': type.toString(),
@@ -43,12 +58,33 @@ class Report {
       'timestamp': timestamp.toIso8601String(),
       'status': status.toString(),
       'categories': categories,
-      'additionalDetails': additionalDetails,
+      'additional_details': details,
     };
   }
 
   // Create Report from Map
   factory Report.fromJson(Map<String, dynamic> json) {
+    final rawDetails = json['additional_details'];
+    Map<String, dynamic>? additionalDetails;
+
+    if (rawDetails is Map<String, dynamic>) {
+      additionalDetails = rawDetails;
+    } else if (rawDetails is String) {
+      try {
+        additionalDetails = jsonDecode(rawDetails) as Map<String, dynamic>;
+      } catch (e) {
+        debugPrint('Failed to decode additional_details string: $e');
+        additionalDetails = null;
+      }
+    }
+    double? incidentLat;
+    double? incidentLng;
+
+    if (additionalDetails != null) {
+      incidentLat = (additionalDetails['incident_latitude'] as num?)?.toDouble();
+      incidentLng = (additionalDetails['incident_longitude'] as num?)?.toDouble();
+    }
+
     return Report(
       id: json['id'],
       type: ReportType.values.firstWhere(
@@ -64,7 +100,9 @@ class Report {
         orElse: () => ReportStatus.pending,
       ),
       categories: List<String>.from(json['categories']),
-      additionalDetails: json['additionalDetails'],
+      additionalDetails: additionalDetails,
+      incidentLatitude: incidentLat ?? 0.0,
+      incidentLongitude: incidentLng ?? 0.0,
     );
   }
 }

@@ -7,7 +7,11 @@ import 'package:lori/app/presentation/providers/location_provider.dart';
 import 'package:lori/app/presentation/providers/report_provider.dart';
 import 'package:lori/app/presentation/routes/app_router.dart';
 import 'package:lori/app/presentation/widgets/platform_map.dart';
+import 'package:flutter/foundation.dart';
+
 import 'package:url_launcher/url_launcher.dart';
+
+
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
@@ -29,24 +33,32 @@ class _HomeScreenState extends State<HomeScreen> {
   @override
   void initState() {
     super.initState();
-    // Defer the execution until after the first frame is built.
+    // Defer the initialization until after the first frame is built.
+    // This ensures that the context is fully available.
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      // Use listen: false to prevent the widget from rebuilding when the provider notifies listeners.
-      final locationProvider = Provider.of<LocationProvider>(context, listen: false);
-      final reportProvider = Provider.of<ReportProvider>(context, listen: false);
-
-      // Asynchronously initialize the location provider.
-      locationProvider.init().then((_) {
-        // After the location is available, load the nearby reports.
-        // Check if the widget is still mounted before accessing the context or state.
-        if (mounted) {
-          reportProvider.loadNearbyReports(
-            locationProvider.latitude,
-            locationProvider.longitude,
-          );
-        }
-      });
+      _initialize();
     });
+  }
+
+  Future<void> _initialize() async {
+    if (!mounted) return;
+
+    debugPrint('[HomeScreen] Initializing...');
+    // Use listen: false to avoid unnecessary rebuilds
+    final locationProvider = Provider.of<LocationProvider>(context, listen: false);
+    final reportProvider = Provider.of<ReportProvider>(context, listen: false);
+
+    try {
+      // Initialize location first
+      await locationProvider.init();
+      if (mounted) {
+        debugPrint('[HomeScreen] Location provider initialized. Loading all reports...');
+        // Now load the reports
+        await reportProvider.loadAllReports();
+      }
+    } catch (error) {
+      debugPrint('[HomeScreen] Error during initialization: $error');
+    }
   }
 
   // Handle search input changes with debounce
@@ -141,11 +153,29 @@ class _HomeScreenState extends State<HomeScreen> {
           locationProvider.isLoading || reportProvider.isLoading
               ? const Center(child: CircularProgressIndicator())
               : Positioned.fill(
-                  child: PlatformMap(
-                    latitude: locationProvider.latitude,
-                    longitude: locationProvider.longitude,
-                    markers: locationProvider.markers,
-                    onMapCreated: locationProvider.onMapCreated,
+                  child: Consumer2<LocationProvider, ReportProvider>(
+                    builder: (context, locationProvider, reportProvider, child) {
+                      // Convert reports to the format expected by PlatformMap
+                      final List<Map<String, dynamic>> reportMarkers =
+                          reportProvider.allReports.map((report) {
+                        return {
+                          'id': report.id,
+                          'latitude': report.incidentLatitude,
+                          'longitude': report.incidentLongitude,
+                          'title': report.title,
+                          'snippet': 'Type: ${report.type.name}',
+                          'type': 'suspicious', // Or derive from report.type
+                        };
+                      }).toList();
+
+                      return PlatformMap(
+                        latitude: locationProvider.latitude,
+                        longitude: locationProvider.longitude,
+                        markers: reportMarkers,
+                        onMapCreated: locationProvider.onMapCreated,
+                        onMapTap: (_) => locationProvider.clearSearch(),
+                      );
+                    },
                   ),
                 ),
 

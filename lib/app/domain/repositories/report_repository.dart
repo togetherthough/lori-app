@@ -3,6 +3,9 @@ import 'package:lori/app/domain/models/report.dart';
 abstract class ReportRepository {
   /// Get all reports for the current user
   Future<List<Report>> getUserReports();
+
+  /// Get all reports
+  Future<List<Report>> getAllReports();
   
   /// Get a specific report by ID
   Future<Report?> getReportById(String id);

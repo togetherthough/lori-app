@@ -258,6 +258,13 @@ class ApiServiceImpl implements ApiService {
   }
 
   @override
+  Future<List<Report>> getAllReports() async {
+    // This is a placeholder implementation. The primary data source is Supabase.
+    await Future.delayed(const Duration(seconds: 1));
+    return [];
+  }
+
+  @override
   Future<List<Report>> getNearbyReports(double latitude, double longitude, double radiusInKm) async {
     // This would be implemented in Kotlin using Supabase SDK
     // Placeholder implementation
