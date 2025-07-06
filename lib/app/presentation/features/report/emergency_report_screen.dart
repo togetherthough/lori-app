@@ -1,6 +1,12 @@
 import 'package:flutter/material.dart';
+import 'package:geolocator/geolocator.dart';
+import 'package:lori/app/domain/models/report.dart';
 import 'package:lori/app/presentation/core/theme/app_colors.dart';
+import 'package:lori/app/presentation/providers/location_provider.dart';
+import 'package:lori/app/presentation/providers/report_provider.dart';
 import 'package:lori/app/presentation/widgets/emergency_type_option.dart';
+import 'package:provider/provider.dart';
+import 'package:uuid/uuid.dart';
 
 class EmergencyReportScreen extends StatefulWidget {
   const EmergencyReportScreen({super.key});
@@ -13,10 +19,22 @@ class _EmergencyReportScreenState extends State<EmergencyReportScreen> {
   final TextEditingController _locationController = TextEditingController();
   final TextEditingController _timeController = TextEditingController();
   final TextEditingController _descriptionController = TextEditingController();
-  
+
   String _selectedEmergencyType = '';
   String _selectedPersonRole = '';
   String _selectedAgency = '';
+  bool _isSubmitting = false;
+
+  @override
+  void initState() {
+    super.initState();
+    final locationProvider = Provider.of<LocationProvider>(context, listen: false);
+
+    // Set current location as default
+    _locationController.text =
+        'Near ${locationProvider.latitude.toStringAsFixed(4)}, ${locationProvider.longitude.toStringAsFixed(4)}';
+    _timeController.text = "Right Now";
+  }
 
   @override
   void dispose() {
@@ -328,12 +346,21 @@ class _EmergencyReportScreenState extends State<EmergencyReportScreen> {
                 width: double.infinity,
                 height: 50,
                 child: ElevatedButton(
-                  onPressed: _submitEmergencyReport,
+                  onPressed: _isSubmitting ? null : _submitEmergencyReport,
                   style: ElevatedButton.styleFrom(
                     backgroundColor: AppColors.emergency,
                     foregroundColor: Colors.white,
                   ),
-                  child: const Text('Submit Emergency Report'),
+                  child: _isSubmitting
+                      ? const SizedBox(
+                          height: 24,
+                          width: 24,
+                          child: CircularProgressIndicator(
+                            strokeWidth: 2,
+                            valueColor: AlwaysStoppedAnimation<Color>(Colors.white),
+                          ),
+                        )
+                      : const Text('Submit Emergency Report'),
                 ),
               ),
             ),
@@ -363,19 +390,82 @@ class _EmergencyReportScreenState extends State<EmergencyReportScreen> {
     });
   }
 
-  void _submitEmergencyReport() {
-    // In a real app, this would send the emergency report to a backend
-    // For now, just show a success message and navigate back
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
-        content: Text('Emergency report submitted successfully'),
-        backgroundColor: AppColors.emergency,
-      ),
-    );
-    
-    // Navigate back after a short delay
-    Future.delayed(const Duration(seconds: 1), () {
-      Navigator.pop(context);
+  void _submitEmergencyReport() async {
+    if (_selectedEmergencyType.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Please select an emergency type')),
+      );
+      return;
+    }
+
+    if (_descriptionController.text.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Please provide a description')),
+      );
+      return;
+    }
+
+    setState(() {
+      _isSubmitting = true;
     });
+
+    try {
+      final locationProvider = Provider.of<LocationProvider>(context, listen: false);
+      final reportProvider = Provider.of<ReportProvider>(context, listen: false);
+
+      final position = await Geolocator.getCurrentPosition(
+        desiredAccuracy: LocationAccuracy.high,
+      );
+
+      final newReport = Report(
+        id: const Uuid().v4(),
+        type: ReportType.emergency,
+        title: _selectedEmergencyType,
+        description: _descriptionController.text,
+        location: _locationController.text,
+        timestamp: DateTime.now(),
+        status: ReportStatus.pending,
+        categories: [_selectedEmergencyType],
+        incidentLatitude: locationProvider.latitude,
+        incidentLongitude: locationProvider.longitude,
+        additionalDetails: {
+          'person_role': _selectedPersonRole,
+          'agency': _selectedAgency,
+          'filing_latitude': position.latitude,
+          'filing_longitude': position.longitude,
+        },
+      );
+
+      final submittedReport = await reportProvider.submitReport(newReport);
+
+      if (mounted) {
+        if (submittedReport != null) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Text('Emergency report submitted successfully'),
+              backgroundColor: AppColors.emergency,
+            ),
+          );
+
+          Navigator.pop(context);
+        } else {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(content: Text('Failed to submit report. Please try again.')),
+          );
+        }
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('An unexpected error occurred: ${e.toString()}')),
+        );
+      }
+    } finally {
+      if (mounted) {
+        setState(() {
+          _isSubmitting = false;
+        });
+      }
+    }
   }
 }

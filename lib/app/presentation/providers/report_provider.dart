@@ -84,13 +84,8 @@ class ReportProvider with ChangeNotifier {
       final submittedReport = await _reportRepository.submitReport(report);
       debugPrint('[ReportProvider] Report submitted to repository successfully.');
 
-      // Add to user reports
-      _userReports.add(submittedReport);
-
-      // Add to nearby reports if relevant
-      if (_nearbyReports.isNotEmpty) {
-        _nearbyReports.add(submittedReport);
-      }
+      // Refresh all reports to include the new one.
+      await loadAllReports();
 
       _error = null;
       return submittedReport;
