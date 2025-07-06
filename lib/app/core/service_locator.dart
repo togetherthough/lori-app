@@ -38,7 +38,7 @@ class ServiceLocator {
     _apiService = ApiServiceImpl();
     
     // Initialize repositories
-        _reportRepository = SupabaseReportRepository();
+    _reportRepository = SupabaseReportRepository();
     
     // Initialize providers
     _authProvider = AuthProvider(_apiService, _localStorageService);

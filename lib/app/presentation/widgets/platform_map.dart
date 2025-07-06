@@ -12,6 +12,7 @@ class PlatformMap extends StatelessWidget {
   final Function(LatLng)? onMapTap;
   final Function(Marker)? onMarkerTap;
   final Function(GoogleMapController)? onMapCreated;
+  final Function(CameraPosition)? onCameraMove;
 
   const PlatformMap({
     super.key,
@@ -21,6 +22,7 @@ class PlatformMap extends StatelessWidget {
     this.onMapTap,
     this.onMarkerTap,
     this.onMapCreated,
+    this.onCameraMove,
   });
 
   // Dark mode map style JSON string
@@ -176,6 +178,7 @@ class PlatformMap extends StatelessWidget {
           }
         },
         onTap: onMapTap,
+        onCameraMove: onCameraMove,
       );
     } else {
       // Use placeholder map on unsupported platforms like Windows
@@ -190,25 +193,12 @@ class PlatformMap extends StatelessWidget {
   /// Build Google Maps markers from marker data
   Set<Marker> _buildGoogleMapMarkers() {
     if (markers == null) {
-      // Just add current location marker
-      return {
-        Marker(
-          markerId: const MarkerId('current_location'),
-          position: LatLng(latitude, longitude),
-          infoWindow: const InfoWindow(title: 'Current Location'),
-        )
-      };
+      return {};
     }
 
     final Set<Marker> result = {};
     
-    // Add current location marker
-    result.add(Marker(
-      markerId: const MarkerId('current_location'),
-      position: LatLng(latitude, longitude),
-      infoWindow: const InfoWindow(title: 'Current Location'),
-      icon: BitmapDescriptor.defaultMarkerWithHue(BitmapDescriptor.hueBlue),
-    ));
+
     
     // Add all other markers
     for (final marker in markers!) {

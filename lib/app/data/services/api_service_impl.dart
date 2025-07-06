@@ -1,42 +1,22 @@
+import 'package:flutter/foundation.dart';
 import 'package:lori/app/domain/models/report.dart';
-import 'package:lori/app/domain/models/user.dart';
+import 'package:lori/app/domain/models/user.dart' as lori_user;
 import 'package:lori/app/data/services/api_service.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 
 /// Implementation of the ApiService that communicates with the backend
 /// This is a placeholder implementation that would be integrated with Kotlin
 class ApiServiceImpl implements ApiService {
-  // Base URL for API calls
-  final String _baseUrl = 'https://api.loriapp.com/v1';
-  
-  // Auth token for authenticated requests
-  String? _authToken;
-  
-  // Set auth token
-  void setAuthToken(String token) {
-    _authToken = token;
-  }
-  
-  // Get headers for authenticated requests
-  Map<String, String> _getHeaders() {
-    final headers = {
-      'Content-Type': 'application/json',
-    };
-    
-    if (_authToken != null) {
-      headers['Authorization'] = 'Bearer $_authToken';
-    }
-    
-    return headers;
-  }
+  final SupabaseClient _supabaseClient = Supabase.instance.client;
 
   @override
-  Future<User> signInAnonymously() async {
+  Future<lori_user.User> signInAnonymously() async {
     // This would be implemented in Kotlin using Supabase SDK
     // Placeholder implementation
     await Future.delayed(const Duration(seconds: 1));
     
     // Mock user data
-    return User(
+    return lori_user.User(
       id: 'anon_${DateTime.now().millisecondsSinceEpoch}',
       name: 'Anonymous User',
       email: '',
@@ -50,13 +30,13 @@ class ApiServiceImpl implements ApiService {
   }
 
   @override
-  Future<User> signInWithGoogle() async {
+  Future<lori_user.User> signInWithGoogle() async {
     // This would be implemented in Kotlin using Supabase SDK
     // Placeholder implementation
     await Future.delayed(const Duration(seconds: 1));
     
     // Mock user data
-    return User(
+    return lori_user.User(
       id: 'google_${DateTime.now().millisecondsSinceEpoch}',
       name: 'Jane Doe',
       email: 'jane.doe@example.com',
@@ -71,13 +51,13 @@ class ApiServiceImpl implements ApiService {
   }
 
   @override
-  Future<User> signInWithFacebook() async {
+  Future<lori_user.User> signInWithFacebook() async {
     // This would be implemented in Kotlin using Supabase SDK
     // Placeholder implementation
     await Future.delayed(const Duration(seconds: 1));
     
     // Mock user data
-    return User(
+    return lori_user.User(
       id: 'fb_${DateTime.now().millisecondsSinceEpoch}',
       name: 'Jane Doe',
       email: 'jane.doe@example.com',
@@ -92,13 +72,13 @@ class ApiServiceImpl implements ApiService {
   }
 
   @override
-  Future<User> linkAccountWithEmail(String email, String password) async {
+  Future<lori_user.User> linkAccountWithEmail(String email, String password) async {
     // This would be implemented in Kotlin using Supabase SDK
     // Placeholder implementation
     await Future.delayed(const Duration(seconds: 1));
     
     // Mock user data
-    return User(
+    return lori_user.User(
       id: 'email_${DateTime.now().millisecondsSinceEpoch}',
       name: 'Jane Doe',
       email: email,
@@ -113,21 +93,23 @@ class ApiServiceImpl implements ApiService {
 
   @override
   Future<bool> signOut() async {
-    // This would be implemented in Kotlin using Supabase SDK
-    // Placeholder implementation
-    await Future.delayed(const Duration(seconds: 1));
-    _authToken = null;
-    return true;
+    try {
+      await _supabaseClient.auth.signOut();
+      return true;
+    } catch (e) {
+      debugPrint('Error signing out: $e');
+      return false;
+    }
   }
 
   @override
-  Future<User> getCurrentUser() async {
+  Future<lori_user.User> getCurrentUser() async {
     // This would be implemented in Kotlin using Supabase SDK
     // Placeholder implementation
     await Future.delayed(const Duration(seconds: 1));
     
     // Mock user data
-    return const User(
+    return const lori_user.User(
       id: 'user_123',
       name: 'Jane Doe',
       email: 'jane.doe@example.com',
@@ -142,7 +124,7 @@ class ApiServiceImpl implements ApiService {
   }
 
   @override
-  Future<User> updateUserProfile(User user) async {
+  Future<lori_user.User> updateUserProfile(lori_user.User user) async {
     // This would be implemented in Kotlin using Supabase SDK
     // Placeholder implementation
     await Future.delayed(const Duration(seconds: 1));
@@ -223,22 +205,25 @@ class ApiServiceImpl implements ApiService {
 
   @override
   Future<Report> submitReport(Report report) async {
-    // This would be implemented in Kotlin using Supabase SDK
-    // Placeholder implementation
-    await Future.delayed(const Duration(seconds: 1));
-    
-    // Return report with a generated ID
-    return Report(
-      id: 'report_${DateTime.now().millisecondsSinceEpoch}',
-      type: report.type,
-      title: report.title,
-      description: report.description,
-      location: report.location,
-      timestamp: report.timestamp,
-      status: ReportStatus.pending,
-      categories: report.categories,
-      additionalDetails: report.additionalDetails,
-    );
+    try {
+      final reportMap = report.toJson();
+      // Ensure the 'id' is not included in the map for insertion,
+      // as the database will generate it.
+      reportMap.remove('id');
+
+      final response = await _supabaseClient
+          .from('reports')
+          .insert(reportMap)
+          .select()
+          .single();
+
+      return Report.fromJson(response);
+    } catch (e) {
+      // Log the error for debugging
+      debugPrint('Error submitting report: $e');
+      // Re-throw the exception to be handled by the caller
+      rethrow;
+    }
   }
 
   @override

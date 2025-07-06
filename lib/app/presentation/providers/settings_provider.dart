@@ -34,29 +34,36 @@ class SettingsProvider with ChangeNotifier {
   
   /// Initialize settings from local storage
   Future<void> initialize() async {
+    debugPrint('SettingsProvider: Initializing...');
     _isLoading = true;
     notifyListeners();
-    
+
     try {
       // Get app settings from local storage
+      debugPrint('SettingsProvider: Getting app settings from local storage...');
       final settings = await _localStorageService.getAppSettings();
-      
+      debugPrint('SettingsProvider: App settings loaded.');
+
       // Parse notification settings
       if (settings.containsKey('notificationSettings')) {
         _notificationSettings = Map<String, bool>.from(settings['notificationSettings']);
+        debugPrint('SettingsProvider: Notification settings parsed.');
       }
-      
+
       // Parse monitored areas
       if (settings.containsKey('monitoredAreas')) {
         _monitoredAreas = List<String>.from(settings['monitoredAreas']);
+        debugPrint('SettingsProvider: Monitored areas parsed.');
       }
-      
+
       _error = null;
     } catch (e) {
       _error = 'Failed to load settings: ${e.toString()}';
+      debugPrint('SettingsProvider: Error during initialization: $_error');
     } finally {
       _isLoading = false;
       notifyListeners();
+      debugPrint('SettingsProvider: Initialization finished.');
     }
   }
   

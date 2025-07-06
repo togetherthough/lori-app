@@ -4,6 +4,7 @@ import 'package:lori/app/presentation/features/auth/login_screen.dart';
 import 'package:lori/app/presentation/features/home/home_screen.dart';
 import 'package:lori/app/presentation/features/report/emergency_report_screen.dart';
 import 'package:lori/app/presentation/features/report/suspicious_report_screen.dart';
+import 'package:lori/app/presentation/features/report/report_details_screen.dart';
 
 class AppRouter {
   // Route names
@@ -12,6 +13,7 @@ class AppRouter {
   static const String suspiciousReportRoute = '/report/suspicious';
   static const String emergencyReportRoute = '/report/emergency';
   static const String accountRoute = '/account';
+  static const String reportDetailsRoute = '/report/details';
 
   // Route generator
   static Route<dynamic> onGenerateRoute(RouteSettings settings) {
@@ -26,6 +28,9 @@ class AppRouter {
         return MaterialPageRoute(builder: (_) => const EmergencyReportScreen());
       case accountRoute:
         return MaterialPageRoute(builder: (_) => const AccountScreen());
+      case reportDetailsRoute:
+        final reportId = settings.arguments as String;
+        return MaterialPageRoute(builder: (_) => ReportDetailsScreen(reportId: reportId));
       default:
         return MaterialPageRoute(
           builder: (_) => Scaffold(

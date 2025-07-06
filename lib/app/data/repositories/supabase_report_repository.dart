@@ -18,14 +18,20 @@ class SupabaseReportRepository implements ReportRepository {
     // We'll create a new map to ensure the keys match the database columns.
     final reportData = {
       'id': report.id,
-      'type': report.type.toString(),
+      'type': report.type.toString().split('.').last,
       'title': report.title,
       'description': report.description,
       'location': report.location,
       'timestamp': report.timestamp.toIso8601String(),
-      'status': report.status.toString(),
+      'status': report.status.toString().split('.').last,
       'categories': report.categories,
-      'additional_details': report.additionalDetails,
+      'additional_details': {
+        ...?report.additionalDetails,
+        'incident_latitude': report.incidentLatitude,
+        'incident_longitude': report.incidentLongitude,
+      },
+      'person_involved': report.personInvolved,
+      'report_to': report.reportTo,
     };
 
     debugPrint('[SupabaseReportRepository] Attempting to insert report...');

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:lori/app/domain/models/report.dart';
 import 'package:lori/app/domain/repositories/report_repository.dart';
+import 'package:google_maps_flutter/google_maps_flutter.dart';
 
 /// Provider for handling report state
 class ReportProvider with ChangeNotifier {
@@ -17,6 +18,8 @@ class ReportProvider with ChangeNotifier {
   List<Report> get nearbyReports => _nearbyReports;
   List<Report> _allReports = [];
   List<Report> get allReports => _allReports;
+  List<Report> _visibleReports = [];
+  List<Report> get visibleReports => _visibleReports;
   bool get isLoading => _isLoading;
   String? get error => _error;
   
@@ -165,15 +168,19 @@ class ReportProvider with ChangeNotifier {
   /// Get a report by ID
   Future<Report?> getReportById(String id) async {
     // First check if report is in local state
-    Report? report = _userReports.firstWhere((r) => r.id == id, orElse: () => 
-      _nearbyReports.firstWhere((r) => r.id == id, orElse: () => null as Report));
-    
-    return report;
+    try {
+      // Search through all loaded reports
+      final report = _allReports.firstWhere((r) => r.id == id);
+      return report;
+    } catch (e) {
+      // Report not found in local list, proceed to fetch from repository
+    }
       
     // If not found locally, fetch from repository
     _isLoading = true;
     notifyListeners();
     
+    Report? report;
     try {
       report = await _reportRepository.getReportById(id);
       _error = null;
@@ -185,5 +192,25 @@ class ReportProvider with ChangeNotifier {
     }
     
     return report;
+  }
+
+  /// Updates the list of reports that are currently visible on the map.
+  void updateVisibleReports(LatLngBounds visibleBounds) {
+    if (_allReports.isEmpty) {
+      _visibleReports = [];
+      notifyListeners();
+      return;
+    }
+
+    _visibleReports = _allReports.where((report) {
+      if (report.incidentLatitude != null && report.incidentLongitude != null) {
+        final reportPosition = LatLng(report.incidentLatitude!, report.incidentLongitude!);
+        return visibleBounds.contains(reportPosition);
+      }
+      return false; // Exclude reports without location data
+    }).toList();
+
+    debugPrint('[ReportProvider] Updated visible reports: ${_visibleReports.length}');
+    notifyListeners();
   }
 }

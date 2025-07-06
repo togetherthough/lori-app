@@ -21,25 +21,32 @@ class AuthProvider with ChangeNotifier {
   
   /// Initialize the auth state from local storage
   Future<void> initialize() async {
+    debugPrint('AuthProvider: Initializing...');
     _isLoading = true;
     notifyListeners();
-    
+
     try {
       // Try to get auth token from local storage
+      debugPrint('AuthProvider: Getting auth token from local storage...');
       final token = await _localStorageService.getAuthToken();
-      
+      debugPrint('AuthProvider: Auth token is ${token == null ? "null" : "found"}.');
+
       if (token != null) {
         // If token exists, get current user
+        debugPrint('AuthProvider: Getting current user from API...');
         final user = await _apiService.getCurrentUser();
         _currentUser = user;
+        debugPrint('AuthProvider: Current user is ${user.id}.');
       }
-      
+
       _error = null;
     } catch (e) {
       _error = 'Failed to initialize: ${e.toString()}';
+      debugPrint('AuthProvider: Error during initialization: $_error');
     } finally {
       _isLoading = false;
       notifyListeners();
+      debugPrint('AuthProvider: Initialization finished.');
     }
   }
   

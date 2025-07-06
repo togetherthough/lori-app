@@ -7,6 +7,7 @@ import 'package:lori/app/presentation/providers/location_provider.dart';
 import 'package:lori/app/presentation/providers/report_provider.dart';
 import 'package:lori/app/presentation/routes/app_router.dart';
 import 'package:lori/app/presentation/widgets/platform_map.dart';
+import 'package:google_maps_flutter/google_maps_flutter.dart';
 import 'package:flutter/foundation.dart';
 
 import 'package:url_launcher/url_launcher.dart';
@@ -21,6 +22,8 @@ class HomeScreen extends StatefulWidget {
 }
 
 class _HomeScreenState extends State<HomeScreen> {
+  final Completer<GoogleMapController> _mapController = Completer();
+
   // Timer for tracking emergency button press duration
   Timer? _emergencyPressTimer;
   bool _isEmergencyButtonPressed = false;
@@ -40,6 +43,19 @@ class _HomeScreenState extends State<HomeScreen> {
     });
   }
 
+  Timer? _cameraMoveDebounce;
+
+  void _onCameraMove(CameraPosition position) {
+    if (_cameraMoveDebounce?.isActive ?? false) _cameraMoveDebounce!.cancel();
+    _cameraMoveDebounce = Timer(const Duration(milliseconds: 500), () async {
+      final GoogleMapController controller = await _mapController.future;
+      final LatLngBounds visibleRegion = await controller.getVisibleRegion();
+      if (mounted) {
+        Provider.of<ReportProvider>(context, listen: false).updateVisibleReports(visibleRegion);
+      }
+    });
+  }
+
   Future<void> _initialize() async {
     if (!mounted) return;
 
@@ -49,10 +65,12 @@ class _HomeScreenState extends State<HomeScreen> {
     final reportProvider = Provider.of<ReportProvider>(context, listen: false);
 
     try {
-      // Initialize location first
-      await locationProvider.init();
+      // Initialize location provider without awaiting. It will fetch location
+      // in the background and update the UI when ready.
+      locationProvider.init();
+
       if (mounted) {
-        debugPrint('[HomeScreen] Location provider initialized. Loading all reports...');
+        debugPrint('[HomeScreen] Loading all reports...');
         // Now load the reports
         await reportProvider.loadAllReports();
       }
@@ -104,6 +122,7 @@ class _HomeScreenState extends State<HomeScreen> {
     _searchController.dispose();
     _emergencyPressTimer?.cancel();
     _debounceTimer?.cancel();
+    _cameraMoveDebounce?.cancel();
     super.dispose();
   }
 
@@ -144,40 +163,52 @@ class _HomeScreenState extends State<HomeScreen> {
   Widget build(BuildContext context) {
     final authProvider = Provider.of<AuthProvider>(context);
     final locationProvider = Provider.of<LocationProvider>(context);
-    final reportProvider = Provider.of<ReportProvider>(context);
 
     return Scaffold(
       body: Stack(
         children: [
-          // Platform-aware map
-          locationProvider.isLoading || reportProvider.isLoading
-              ? const Center(child: CircularProgressIndicator())
-              : Positioned.fill(
-                  child: Consumer2<LocationProvider, ReportProvider>(
-                    builder: (context, locationProvider, reportProvider, child) {
-                      // Convert reports to the format expected by PlatformMap
-                      final List<Map<String, dynamic>> reportMarkers =
-                          reportProvider.allReports.map((report) {
-                        return {
-                          'id': report.id,
-                          'latitude': report.incidentLatitude,
-                          'longitude': report.incidentLongitude,
-                          'title': report.title,
-                          'snippet': 'Type: ${report.type.name}',
-                          'type': 'suspicious', // Or derive from report.type
-                        };
-                      }).toList();
+          // Map view
+          Positioned.fill(
+            child: Consumer2<LocationProvider, ReportProvider>(
+              builder: (context, locationProvider, reportProvider, child) {
+                // Convert reports to the format expected by PlatformMap
+                final List<Map<String, dynamic>> reportMarkers =
+                    reportProvider.visibleReports.map((report) {
+                  return {
+                    'id': report.id,
+                    'latitude': report.incidentLatitude,
+                    'longitude': report.incidentLongitude,
+                    'title': report.title,
+                    'snippet': 'Type: ${report.type.name}',
+                    'type': report.type.name,
+                  };
+                }).toList();
 
-                      return PlatformMap(
-                        latitude: locationProvider.latitude,
-                        longitude: locationProvider.longitude,
-                        markers: reportMarkers,
-                        onMapCreated: locationProvider.onMapCreated,
-                        onMapTap: (_) => locationProvider.clearSearch(),
-                      );
-                    },
-                  ),
-                ),
+                return PlatformMap(
+                  latitude: locationProvider.latitude,
+                  longitude: locationProvider.longitude,
+                  markers: reportMarkers,
+                  onMapCreated: (controller) {
+                    locationProvider.onMapCreated(controller);
+                    if (!_mapController.isCompleted) {
+                      _mapController.complete(controller);
+                    }
+                  },
+                  onCameraMove: _onCameraMove,
+                  onMapTap: (_) => locationProvider.clearSearch(),
+                  onMarkerTap: (marker) {
+                    // Extract the report ID from the marker ID
+                    final reportId = marker.markerId.value;
+                    Navigator.pushNamed(
+                      context,
+                      AppRouter.reportDetailsRoute,
+                      arguments: reportId,
+                    );
+                  },
+                );
+              },
+            ),
+          ),
 
           // Search bar and suggestions
           Positioned(
@@ -303,7 +334,7 @@ class _HomeScreenState extends State<HomeScreen> {
                         icon: const Icon(Icons.my_location, color: AppColors.secondaryText, size: 30),
                         onPressed: () {
                           final locationProvider = Provider.of<LocationProvider>(context, listen: false);
-                          locationProvider.getCurrentLocation();
+                          locationProvider.centerOnCurrentLocation();
                         },
                       ),
                     ),

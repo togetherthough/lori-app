@@ -43,8 +43,28 @@ class LocationProvider with ChangeNotifier {
   // Store recent locations
   final List<Map<String, dynamic>> _recentLocations = [];
   Timer? _locationUpdateTimer;
+  bool _isInitialized = false;
 
   LocationProvider() {
+    // The constructor is now intentionally lightweight.
+    // All heavy initialization is deferred to the init() method.
+  }
+
+  /// Initializes the provider by fetching the current location and loading reports.
+  /// This should be called after the provider is created, e.g., in initState of a widget.
+  ///
+  /// Example usage in a StatefulWidget:
+  /// @override
+  /// void initState() {
+  ///   super.initState();
+  ///   // Use listen: false to avoid rebuilding the widget tree during initialization.
+  ///   Provider.of<LocationProvider>(context, listen: false).init();
+  /// }
+  Future<void> init() async {
+    if (_isInitialized) {
+      return;
+    }
+
     _initMarkerIcons();
 
     // Initialize Places SDK if API key is available
@@ -71,22 +91,11 @@ class LocationProvider with ChangeNotifier {
     _locationUpdateTimer = Timer.periodic(const Duration(minutes: 3), (_) {
       _simulateLocationUpdate();
     });
-  }
-
-  /// Initializes the provider by fetching the current location and loading reports.
-  /// This should be called after the provider is created, e.g., in initState of a widget.
-  ///
-  /// Example usage in a StatefulWidget:
-  /// @override
-  /// void initState() {
-  ///   super.initState();
-  ///   // Use listen: false to avoid rebuilding the widget tree during initialization.
-  ///   Provider.of<LocationProvider>(context, listen: false).init();
-  /// }
-  Future<void> init() async {
+    
     await getCurrentLocation();
     // The following methods are now handled in home_screen.dart to ensure proper data handling.
-    // await loadSuspiciousReports(); 
+    // await loadSuspiciousReports();
+    _isInitialized = true;
   }
   
   // Getters for state
@@ -118,10 +127,18 @@ class LocationProvider with ChangeNotifier {
 
   /// Register the map controller when the map is created
   void onMapCreated(GoogleMapController controller) {
-    _mapController = controller;
     if (!_controllerCompleter.isCompleted) {
       _controllerCompleter.complete(controller);
     }
+    _mapController = controller;
+
+    // Move camera to the initial location once the map is ready
+    controller.animateCamera(CameraUpdate.newCameraPosition(
+      CameraPosition(
+        target: LatLng(_latitude, _longitude),
+        zoom: _zoom,
+      ),
+    ));
   }
 
   /// Update selected marker category
@@ -161,26 +178,15 @@ class LocationProvider with ChangeNotifier {
     notifyListeners();
 
     try {
-      // 1. Check for location permission
-      final hasPermission = await _requestLocationPermission();
-      if (!hasPermission) {
-        _error = 'Location permission is required to use this feature.';
+      final permissionGranted = await _requestLocationPermission();
+      if (!permissionGranted) {
+        _error = 'Location permission denied.';
         _isLoading = false;
         notifyListeners();
         return;
       }
 
-      // 2. Check if location services are enabled
-      bool serviceEnabled = await Geolocator.isLocationServiceEnabled();
-      if (!serviceEnabled) {
-        _error = 'Location services are disabled.';
-        _isLoading = false;
-        notifyListeners();
-        return;
-      }
-
-      // 3. Get current position
-      Position position = await Geolocator.getCurrentPosition(
+      final position = await Geolocator.getCurrentPosition(
         desiredAccuracy: LocationAccuracy.high,
         timeLimit: const Duration(seconds: 15),
       );
@@ -188,14 +194,9 @@ class LocationProvider with ChangeNotifier {
       _latitude = position.latitude;
       _longitude = position.longitude;
       _error = null;
-
-      debugPrint('Fetched current location: $_latitude, $_longitude');
-
-
-
     } catch (e) {
-      debugPrint('Error getting current location: ${e.toString()}');
-      _error = 'Could not get your current location. Please try again.';
+      _error = 'Failed to get current location: ${e.toString()}';
+      debugPrint(_error);
     } finally {
       _isLoading = false;
       notifyListeners();

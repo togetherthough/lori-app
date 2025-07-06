@@ -405,9 +405,29 @@ class _EmergencyReportScreenState extends State<EmergencyReportScreen> {
       return;
     }
 
+    if (_selectedPersonRole.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Please select the role of the person involved')),
+      );
+      return;
+    }
+
+    if (_selectedAgency.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Please select an agency to report to')),
+      );
+      return;
+    }
+
     setState(() {
       _isSubmitting = true;
     });
+
+    // Debugging print statements to see the exact values being sent
+    debugPrint('--- Submitting Emergency Report ---');
+    debugPrint('Person Involved: [$_selectedPersonRole]');
+    debugPrint('Report To: [$_selectedAgency]');
+    debugPrint('------------------------------------');
 
     try {
       final locationProvider = Provider.of<LocationProvider>(context, listen: false);
@@ -420,7 +440,7 @@ class _EmergencyReportScreenState extends State<EmergencyReportScreen> {
       final newReport = Report(
         id: const Uuid().v4(),
         type: ReportType.emergency,
-        title: _selectedEmergencyType,
+        title: 'Emergency',
         description: _descriptionController.text,
         location: _locationController.text,
         timestamp: DateTime.now(),
@@ -428,9 +448,10 @@ class _EmergencyReportScreenState extends State<EmergencyReportScreen> {
         categories: [_selectedEmergencyType],
         incidentLatitude: locationProvider.latitude,
         incidentLongitude: locationProvider.longitude,
+        personInvolved: _selectedPersonRole,
+        reportTo: _selectedAgency,
         additionalDetails: {
-          'person_role': _selectedPersonRole,
-          'agency': _selectedAgency,
+          'emergency_type': _selectedEmergencyType,
           'filing_latitude': position.latitude,
           'filing_longitude': position.longitude,
         },

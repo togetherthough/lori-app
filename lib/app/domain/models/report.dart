@@ -25,6 +25,8 @@ class Report {
   final Map<String, dynamic>? additionalDetails;
   final double? incidentLatitude;
   final double? incidentLongitude;
+  final String? personInvolved;
+  final String? reportTo;
 
   const Report({
     required this.id,
@@ -38,6 +40,8 @@ class Report {
     this.additionalDetails,
     this.incidentLatitude,
     this.incidentLongitude,
+    this.personInvolved,
+    this.reportTo,
   });
 
   // Convert Report to Map for storage
@@ -59,6 +63,8 @@ class Report {
       'status': status.toString(),
       'categories': categories,
       'additional_details': details,
+      'person_involved': personInvolved,
+      'report_to': reportTo,
     };
   }
 
@@ -103,6 +109,8 @@ class Report {
       additionalDetails: additionalDetails,
       incidentLatitude: incidentLat ?? 0.0,
       incidentLongitude: incidentLng ?? 0.0,
+      personInvolved: json['person_involved'],
+      reportTo: json['report_to'],
     );
   }
 }

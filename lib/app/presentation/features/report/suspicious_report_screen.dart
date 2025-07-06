@@ -500,11 +500,13 @@ class _SuspiciousReportScreenState extends State<SuspiciousReportScreen> {
         timestamp: _selectedDateTime,
         status: ReportStatus.pending,
         categories: _selectedOptions,
+        reportTo: 'lori',
+        personInvolved: null,
+        incidentLatitude: locationProvider.latitude,
+        incidentLongitude: locationProvider.longitude,
         additionalDetails: {
           'filing_latitude': position.latitude,
           'filing_longitude': position.longitude,
-          'incident_latitude': locationProvider.latitude,
-          'incident_longitude': locationProvider.longitude,
         },
       );
 
