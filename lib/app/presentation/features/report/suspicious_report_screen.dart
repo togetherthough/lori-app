@@ -22,8 +22,7 @@ class SuspiciousReportScreen extends StatefulWidget {
 
 class _SuspiciousReportScreenState extends State<SuspiciousReportScreen> {
   final List<String> _selectedOptions = [];
-  final TextEditingController _briefDescController = TextEditingController();
-  final TextEditingController _detailedDescController = TextEditingController();
+  final TextEditingController _descriptionController = TextEditingController();
   final TextEditingController _locationController = TextEditingController();
   DateTime _selectedDateTime = DateTime.now();
   bool _isRightNow = true;
@@ -65,8 +64,7 @@ class _SuspiciousReportScreenState extends State<SuspiciousReportScreen> {
 
   @override
   void dispose() {
-    _briefDescController.dispose();
-    _detailedDescController.dispose();
+    _descriptionController.dispose();
     _locationController.dispose();
     _locationFocusNode.dispose();
     _debounceTimer?.cancel();
@@ -174,37 +172,21 @@ class _SuspiciousReportScreenState extends State<SuspiciousReportScreen> {
                   ),
                   const SizedBox(height: 16),
                   
-                  // Brief Description
+                  // Description
                   const Text(
-                    'Brief Description',
+                    'Description',
                     style: TextStyle(
-                      fontSize: 14,
-                      color: AppColors.secondaryText,
+                      fontSize: 16,
+                      fontWeight: FontWeight.bold,
+                      color: AppColors.mainText,
                     ),
                   ),
                   const SizedBox(height: 8),
                   TextField(
-                    controller: _briefDescController,
+                    controller: _descriptionController,
                     decoration: const InputDecoration(
-                      hintText: 'Summarize the incident',
-                    ),
-                    maxLines: 2,
-                  ),
-                  const SizedBox(height: 16),
-                  
-                  // Detailed Description
-                  const Text(
-                    'Detailed Description',
-                    style: TextStyle(
-                      fontSize: 14,
-                      color: AppColors.secondaryText,
-                    ),
-                  ),
-                  const SizedBox(height: 8),
-                  TextField(
-                    controller: _detailedDescController,
-                    decoration: const InputDecoration(
-                      hintText: 'Provide full details here, including any identifying features',
+                      hintText: 'Provide a description here...',
+                      border: OutlineInputBorder(),
                     ),
                     maxLines: 4,
                   ),
@@ -469,9 +451,9 @@ class _SuspiciousReportScreenState extends State<SuspiciousReportScreen> {
       return;
     }
 
-    if (_briefDescController.text.isEmpty) {
+    if (_descriptionController.text.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Please provide a brief description')),
+        const SnackBar(content: Text('Please provide a description')),
       );
       return;
     }
@@ -492,8 +474,7 @@ class _SuspiciousReportScreenState extends State<SuspiciousReportScreen> {
       final newReport = Report(
         id: const Uuid().v4(),
         type: ReportType.suspicious,
-        title: _briefDescController.text.trim(),
-        description: _detailedDescController.text.trim(),
+        description: _descriptionController.text.trim(),
         location: _locationController.text,
         incidentLatitude: locationProvider.latitude, // The location selected by the user
         incidentLongitude: locationProvider.longitude, // The location selected by the user

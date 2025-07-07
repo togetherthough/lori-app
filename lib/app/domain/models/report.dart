@@ -14,7 +14,7 @@ enum ReportStatus {
 class Report {
   final String id;
   final ReportType type;
-  final String title;
+  
   final String description;
   final String location;
   final DateTime timestamp;
@@ -32,7 +32,7 @@ class Report {
   const Report({
     required this.id,
     required this.type,
-    required this.title,
+    
     required this.description,
     required this.location,
     required this.timestamp,
@@ -51,7 +51,7 @@ class Report {
     return {
       'id': id,
       'type': type.toString().split('.').last,
-      'title': title,
+      
       'description': description,
       'location': location,
       'timestamp': timestamp.toIso8601String(),
@@ -84,7 +84,7 @@ class Report {
         (e) => e.toString().split('.').last == json['type'],
         orElse: () => ReportType.suspicious,
       ),
-      title: json['title'],
+      
       description: json['description'],
       location: json['location'] ?? '',
       timestamp: DateTime.parse(json['timestamp']),

@@ -150,7 +150,6 @@ class ApiServiceImpl implements ApiService {
       Report(
         id: 'report_1',
         type: ReportType.suspicious,
-        title: 'Suspicious Person',
         description: 'A person was seen looking into car windows.',
         location: '123 Main St, Los Angeles',
         incidentLatitude: 34.0522,
@@ -164,8 +163,7 @@ class ApiServiceImpl implements ApiService {
       Report(
         id: 'report_2',
         type: ReportType.emergency,
-        title: 'Car Accident',
-        description: 'Minor fender bender, no injuries reported.',
+        description: 'An ambulance was called for an elderly person.',
         location: '456 Oak Ave, Los Angeles',
         incidentLatitude: 34.0532,
         incidentLongitude: -118.2447,
@@ -178,8 +176,7 @@ class ApiServiceImpl implements ApiService {
       Report(
         id: 'report_3',
         type: ReportType.suspicious,
-        title: 'Vandalism',
-        description: 'Graffiti on the east wall of the building.',
+        description: 'A car has been parked with its engine running for over an hour.',
         location: '789 Pine Ln, Los Angeles',
         incidentLatitude: 34.0542,
         incidentLongitude: -118.2457,
@@ -203,7 +200,6 @@ class ApiServiceImpl implements ApiService {
       return Report(
         id: id,
         type: ReportType.suspicious,
-        title: 'Found Report',
         description: 'Details for the report with ID: $id',
         location: 'Mock Location for ID: $id',
         incidentLatitude: 34.0552,
@@ -276,7 +272,6 @@ class ApiServiceImpl implements ApiService {
       Report(
         id: 'nearby_1',
         type: ReportType.suspicious,
-        title: 'Suspicious Vehicle',
         description: 'Parked car with occupants watching the area',
         location: 'Nearby Mock Location 1',
         incidentLatitude: latitude + 0.001,
@@ -290,7 +285,6 @@ class ApiServiceImpl implements ApiService {
       Report(
         id: 'nearby_2',
         type: ReportType.emergency,
-        title: 'Medical Emergency',
         description: 'Person collapsed on sidewalk',
         location: 'Nearby Mock Location 2',
         incidentLatitude: latitude + 0.002,

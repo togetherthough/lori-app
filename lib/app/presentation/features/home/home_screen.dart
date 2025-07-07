@@ -178,9 +178,9 @@ class _HomeScreenState extends State<HomeScreen> {
                     reportProvider.visibleReports.map((report) {
                   return {
                     'id': report.id,
+                    'title': report.description,
                     'latitude': report.incidentLatitude,
                     'longitude': report.incidentLongitude,
-                    'title': report.title,
                     'snippet': 'Type: ${report.type.name}',
                     'type': report.type.name,
                   };

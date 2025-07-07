@@ -486,7 +486,9 @@ class _EmergencyReportScreenState extends State<EmergencyReportScreen> {
   }
 
   void _handleSubmit() async {
+    debugPrint('[_handleSubmit] Emergency report submission started.');
     if (_selectedEmergencyType.isEmpty) {
+      debugPrint('[_handleSubmit] Validation failed: Emergency type not selected.');
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Please select an emergency type')),
       );
@@ -494,6 +496,7 @@ class _EmergencyReportScreenState extends State<EmergencyReportScreen> {
     }
 
     if (_descriptionController.text.isEmpty) {
+      debugPrint('[_handleSubmit] Validation failed: Description is empty.');
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Please provide a description')),
       );
@@ -501,6 +504,7 @@ class _EmergencyReportScreenState extends State<EmergencyReportScreen> {
     }
 
     if (_selectedPersonRole.isEmpty) {
+      debugPrint('[_handleSubmit] Validation failed: Person role not selected.');
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Please select the role of the person involved')),
       );
@@ -508,6 +512,7 @@ class _EmergencyReportScreenState extends State<EmergencyReportScreen> {
     }
 
     if (_selectedAgency.isEmpty) {
+      debugPrint('[_handleSubmit] Validation failed: Agency not selected.');
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Please select an agency to report to')),
       );
@@ -526,10 +531,11 @@ class _EmergencyReportScreenState extends State<EmergencyReportScreen> {
         desiredAccuracy: LocationAccuracy.high,
       );
 
-      final newReport = Report(
+      debugPrint('[_handleSubmit] All validations passed. Creating report object.');
+    final newReport = Report(
         id: const Uuid().v4(),
         type: ReportType.emergency,
-        title: _selectedEmergencyType,
+        
         description: _descriptionController.text.trim(),
         location: _locationController.text,
         incidentLatitude: locationProvider.latitude,
@@ -543,7 +549,8 @@ class _EmergencyReportScreenState extends State<EmergencyReportScreen> {
         reportTo: _selectedAgency,
       );
 
-      await reportProvider.submitReport(newReport);
+      debugPrint('[_handleSubmit] Report object created: ${newReport.toJson()}');
+    await reportProvider.submitReport(newReport);
 
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -554,7 +561,9 @@ class _EmergencyReportScreenState extends State<EmergencyReportScreen> {
         );
         Navigator.pop(context);
       }
-    } catch (e) {
+    } catch (e, stackTrace) {
+      debugPrint('[_handleSubmit] An error occurred: $e');
+      debugPrint(stackTrace.toString());
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(

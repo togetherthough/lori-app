@@ -29,7 +29,7 @@ class ReportDetailsScreen extends StatelessWidget {
               padding: const EdgeInsets.all(16.0),
               child: ListView(
                 children: [
-                  Text(report.title, style: Theme.of(context).textTheme.headlineSmall),
+                  Text(report.description, style: Theme.of(context).textTheme.headlineSmall),
                   const SizedBox(height: 8),
                   Text(report.description),
                   const SizedBox(height: 8),
