@@ -33,7 +33,7 @@ class ReportDetailsScreen extends StatelessWidget {
                   const SizedBox(height: 8),
                   Text(report.description),
                   const SizedBox(height: 8),
-                  Text('Location: ${report.location}'),
+                  Text('Location: (${report.incidentLatitude}, ${report.incidentLongitude})'),
                   const SizedBox(height: 8),
                   Text('Status: ${report.status.name}'),
                   const SizedBox(height: 8),

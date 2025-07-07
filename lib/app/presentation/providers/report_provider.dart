@@ -11,6 +11,7 @@ class ReportProvider with ChangeNotifier {
   List<Report> _nearbyReports = [];
   bool _isLoading = false;
   String? _error;
+  LatLngBounds? _lastVisibleBounds;
   
   ReportProvider(this._reportRepository);
   
@@ -90,13 +91,18 @@ class ReportProvider with ChangeNotifier {
       // Refresh all reports to include the new one.
       await loadAllReports();
 
+      // After loading, update the visible reports if we have the map bounds
+      if (_lastVisibleBounds != null) {
+        updateVisibleReports(_lastVisibleBounds!);
+      }
+
       _error = null;
       return submittedReport;
     } catch (e, stackTrace) {
       _error = 'Failed to submit report: ${e.toString()}';
       debugPrint('[ReportProvider] ERROR: $_error');
       debugPrint(stackTrace.toString());
-      return null;
+      rethrow; // Re-throw the exception to be caught by the UI
     } finally {
       _isLoading = false;
       notifyListeners();
@@ -196,6 +202,7 @@ class ReportProvider with ChangeNotifier {
 
   /// Updates the list of reports that are currently visible on the map.
   void updateVisibleReports(LatLngBounds visibleBounds) {
+    _lastVisibleBounds = visibleBounds; // Cache the latest bounds
     if (_allReports.isEmpty) {
       _visibleReports = [];
       notifyListeners();
@@ -203,11 +210,8 @@ class ReportProvider with ChangeNotifier {
     }
 
     _visibleReports = _allReports.where((report) {
-      if (report.incidentLatitude != null && report.incidentLongitude != null) {
-        final reportPosition = LatLng(report.incidentLatitude!, report.incidentLongitude!);
-        return visibleBounds.contains(reportPosition);
-      }
-      return false; // Exclude reports without location data
+      final reportPosition = LatLng(report.incidentLatitude, report.incidentLongitude);
+      return visibleBounds.contains(reportPosition);
     }).toList();
 
     debugPrint('[ReportProvider] Updated visible reports: ${_visibleReports.length}');

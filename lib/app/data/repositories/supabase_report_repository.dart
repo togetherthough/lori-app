@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'package:flutter/foundation.dart';
+
 import 'package:lori/app/domain/models/report.dart';
 import 'package:lori/app/domain/repositories/report_repository.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -16,23 +17,7 @@ class SupabaseReportRepository implements ReportRepository {
     // The `toJson` method in the Report model is almost perfect,
     // but our table uses 'additional_details' (snake_case) instead of 'additionalDetails'.
     // We'll create a new map to ensure the keys match the database columns.
-    final reportData = {
-      'id': report.id,
-      'type': report.type.toString().split('.').last,
-      'title': report.title,
-      'description': report.description,
-      'location': report.location,
-      'timestamp': report.timestamp.toIso8601String(),
-      'status': report.status.toString().split('.').last,
-      'categories': report.categories,
-      'additional_details': {
-        ...?report.additionalDetails,
-        'incident_latitude': report.incidentLatitude,
-        'incident_longitude': report.incidentLongitude,
-      },
-      'person_involved': report.personInvolved,
-      'report_to': report.reportTo,
-    };
+    final reportData = report.toJson();
 
     debugPrint('[SupabaseReportRepository] Attempting to insert report...');
     debugPrint('[SupabaseReportRepository] Data: ${jsonEncode(reportData)}');

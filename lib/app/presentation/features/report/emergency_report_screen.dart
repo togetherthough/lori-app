@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:geolocator/geolocator.dart';
 import 'package:lori/app/domain/models/report.dart';
 import 'package:lori/app/presentation/core/theme/app_colors.dart';
 import 'package:lori/app/presentation/providers/location_provider.dart';
@@ -430,55 +429,45 @@ class _EmergencyReportScreenState extends State<EmergencyReportScreen> {
     debugPrint('------------------------------------');
 
     try {
-      final locationProvider = Provider.of<LocationProvider>(context, listen: false);
       final reportProvider = Provider.of<ReportProvider>(context, listen: false);
 
-      final position = await Geolocator.getCurrentPosition(
-        desiredAccuracy: LocationAccuracy.high,
-      );
+      final locationProvider = Provider.of<LocationProvider>(context, listen: false);
 
       final newReport = Report(
         id: const Uuid().v4(),
         type: ReportType.emergency,
         title: 'Emergency',
-        description: _descriptionController.text,
-        location: _locationController.text,
+        description: _descriptionController.text.trim(),
+        location: 'Lat: ${locationProvider.latitude}, Lon: ${locationProvider.longitude}',
+        incidentLatitude: locationProvider.latitude,
+        incidentLongitude: locationProvider.longitude,
+        filingLatitude: locationProvider.latitude,
+        filingLongitude: locationProvider.longitude,
         timestamp: DateTime.now(),
         status: ReportStatus.pending,
         categories: [_selectedEmergencyType],
-        incidentLatitude: locationProvider.latitude,
-        incidentLongitude: locationProvider.longitude,
         personInvolved: _selectedPersonRole,
         reportTo: _selectedAgency,
-        additionalDetails: {
-          'emergency_type': _selectedEmergencyType,
-          'filing_latitude': position.latitude,
-          'filing_longitude': position.longitude,
-        },
       );
 
-      final submittedReport = await reportProvider.submitReport(newReport);
+      await reportProvider.submitReport(newReport);
 
       if (mounted) {
-        if (submittedReport != null) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(
-              content: Text('Emergency report submitted successfully'),
-              backgroundColor: AppColors.emergency,
-            ),
-          );
-
-          Navigator.pop(context);
-        } else {
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(content: Text('Failed to submit report. Please try again.')),
-          );
-        }
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Emergency report submitted successfully'),
+            backgroundColor: AppColors.emergency,
+          ),
+        );
+        Navigator.pop(context);
       }
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('An unexpected error occurred: ${e.toString()}')),
+          SnackBar(
+            content: Text('Submission Error: ${e.toString()}'),
+            duration: const Duration(seconds: 5),
+          ),
         );
       }
     } finally {

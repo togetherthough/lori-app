@@ -60,19 +60,21 @@ class _HomeScreenState extends State<HomeScreen> {
     if (!mounted) return;
 
     debugPrint('[HomeScreen] Initializing...');
-    // Use listen: false to avoid unnecessary rebuilds
     final locationProvider = Provider.of<LocationProvider>(context, listen: false);
     final reportProvider = Provider.of<ReportProvider>(context, listen: false);
 
     try {
-      // Initialize location provider without awaiting. It will fetch location
-      // in the background and update the UI when ready.
+      // Initialize location provider. It will fetch location in the background.
       locationProvider.init();
 
+      // Load all reports.
+      await reportProvider.loadAllReports();
+
+      // After reports are loaded and the map is ready, update visible markers.
+      final GoogleMapController controller = await _mapController.future;
+      final LatLngBounds visibleRegion = await controller.getVisibleRegion();
       if (mounted) {
-        debugPrint('[HomeScreen] Loading all reports...');
-        // Now load the reports
-        await reportProvider.loadAllReports();
+        reportProvider.updateVisibleReports(visibleRegion);
       }
     } catch (error) {
       debugPrint('[HomeScreen] Error during initialization: $error');

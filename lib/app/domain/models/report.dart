@@ -1,6 +1,4 @@
-import 'dart:convert';
 
-import 'package:flutter/foundation.dart';
 
 enum ReportType {
   suspicious,
@@ -22,9 +20,12 @@ class Report {
   final DateTime timestamp;
   final ReportStatus status;
   final List<String> categories;
-  final Map<String, dynamic>? additionalDetails;
-  final double? incidentLatitude;
-  final double? incidentLongitude;
+
+  final double incidentLatitude;
+  final double incidentLongitude;
+  final double filingLatitude;
+  final double filingLongitude;
+
   final String? personInvolved;
   final String? reportTo;
 
@@ -37,32 +38,27 @@ class Report {
     required this.timestamp,
     required this.status,
     required this.categories,
-    this.additionalDetails,
-    this.incidentLatitude,
-    this.incidentLongitude,
+    required this.incidentLatitude,
+    required this.incidentLongitude,
+    required this.filingLatitude,
+    required this.filingLongitude,
     this.personInvolved,
     this.reportTo,
   });
 
   // Convert Report to Map for storage
   Map<String, dynamic> toJson() {
-    final Map<String, dynamic> details =
-        additionalDetails != null ? Map.from(additionalDetails!) : {};
-    // We store incident lat/lng as top-level properties on the Report model,
-    // but they are nested in the JSON for serialization.
-    details['incident_latitude'] = incidentLatitude;
-    details['incident_longitude'] = incidentLongitude;
-
     return {
       'id': id,
-      'type': type.toString(),
+      'type': type.toString().split('.').last,
       'title': title,
       'description': description,
       'location': location,
       'timestamp': timestamp.toIso8601String(),
-      'status': status.toString(),
+      'status': status.toString().split('.').last,
       'categories': categories,
-      'additional_details': details,
+      'incident_location': 'POINT($incidentLongitude $incidentLatitude)',
+      'filing_location': 'POINT($filingLongitude $filingLatitude)',
       'person_involved': personInvolved,
       'report_to': reportTo,
     };
@@ -70,45 +66,37 @@ class Report {
 
   // Create Report from Map
   factory Report.fromJson(Map<String, dynamic> json) {
-    final rawDetails = json['additional_details'];
-    Map<String, dynamic>? additionalDetails;
-
-    if (rawDetails is Map<String, dynamic>) {
-      additionalDetails = rawDetails;
-    } else if (rawDetails is String) {
-      try {
-        additionalDetails = jsonDecode(rawDetails) as Map<String, dynamic>;
-      } catch (e) {
-        debugPrint('Failed to decode additional_details string: $e');
-        additionalDetails = null;
-      }
+    // Helper to parse PostGIS point format: 'POINT(lng lat)'
+    (double, double) _parsePoint(String? pointString) {
+      if (pointString == null) return (0.0, 0.0);
+      final stripped = pointString.replaceAll('POINT(', '').replaceAll(')', '');
+      final parts = stripped.split(' ');
+      if (parts.length != 2) return (0.0, 0.0);
+      return (double.tryParse(parts[1]) ?? 0.0, double.tryParse(parts[0]) ?? 0.0); // lat, lng
     }
-    double? incidentLat;
-    double? incidentLng;
 
-    if (additionalDetails != null) {
-      incidentLat = (additionalDetails['incident_latitude'] as num?)?.toDouble();
-      incidentLng = (additionalDetails['incident_longitude'] as num?)?.toDouble();
-    }
+    final incidentPoint = _parsePoint(json['incident_location']);
+    final filingPoint = _parsePoint(json['filing_location']);
 
     return Report(
       id: json['id'],
       type: ReportType.values.firstWhere(
-        (e) => e.toString() == json['type'],
+        (e) => e.toString().split('.').last == json['type'],
         orElse: () => ReportType.suspicious,
       ),
       title: json['title'],
       description: json['description'],
-      location: json['location'],
+      location: json['location'] ?? '',
       timestamp: DateTime.parse(json['timestamp']),
       status: ReportStatus.values.firstWhere(
-        (e) => e.toString() == json['status'],
+        (e) => e.toString().split('.').last == json['status'],
         orElse: () => ReportStatus.pending,
       ),
       categories: List<String>.from(json['categories']),
-      additionalDetails: additionalDetails,
-      incidentLatitude: incidentLat ?? 0.0,
-      incidentLongitude: incidentLng ?? 0.0,
+      incidentLatitude: incidentPoint.$1,
+      incidentLongitude: incidentPoint.$2,
+      filingLatitude: filingPoint.$1,
+      filingLongitude: filingPoint.$2,
       personInvolved: json['person_involved'],
       reportTo: json['report_to'],
     );

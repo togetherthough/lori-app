@@ -1,15 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
-
 import 'package:uuid/uuid.dart';
+
 import 'package:lori/app/presentation/core/theme/app_colors.dart';
 import 'package:lori/app/presentation/providers/location_provider.dart';
 import 'package:lori/app/presentation/widgets/report_option_button.dart';
 import 'dart:async';
 import 'package:flutter/cupertino.dart';
-import 'dart:convert';
-import 'dart:io';
-import 'package:path_provider/path_provider.dart';
 
 import 'package:geolocator/geolocator.dart';
 
@@ -489,55 +486,44 @@ class _SuspiciousReportScreenState extends State<SuspiciousReportScreen> {
 
       // Get current location for filing the report
       final position = await Geolocator.getCurrentPosition(
-          desiredAccuracy: LocationAccuracy.high);
+        desiredAccuracy: LocationAccuracy.high,
+      );
 
       final newReport = Report(
         id: const Uuid().v4(),
         type: ReportType.suspicious,
-        title: _briefDescController.text,
-        description: _detailedDescController.text,
+        title: _briefDescController.text.trim(),
+        description: _detailedDescController.text.trim(),
         location: _locationController.text,
-        timestamp: _selectedDateTime,
+        incidentLatitude: locationProvider.latitude, // The location selected by the user
+        incidentLongitude: locationProvider.longitude, // The location selected by the user
+        filingLatitude: position.latitude, // The actual GPS location of the device
+        filingLongitude: position.longitude, // The actual GPS location of the device
+        timestamp: _isRightNow ? DateTime.now() : _selectedDateTime,
         status: ReportStatus.pending,
         categories: _selectedOptions,
         reportTo: 'lori',
         personInvolved: null,
-        incidentLatitude: locationProvider.latitude,
-        incidentLongitude: locationProvider.longitude,
-        additionalDetails: {
-          'filing_latitude': position.latitude,
-          'filing_longitude': position.longitude,
-        },
       );
 
-      final submittedReport = await reportProvider.submitReport(newReport);
+      await reportProvider.submitReport(newReport);
 
       if (mounted) {
-        if (submittedReport != null) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(content: Text('Report submitted successfully!')),
-          );
-
-          _briefDescController.clear();
-          _detailedDescController.clear();
-          setState(() {
-            _selectedOptions.clear();
-            _selectedOptionsMap.updateAll((key, value) => false);
-          });
-
-          // Navigate back to the main page
-          Navigator.pop(context);
-        } else {
-          // The provider already printed the error, so we just show a generic message
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(content: Text('Failed to submit report. Please try again.')),
-          );
-        }
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Report submitted successfully!'),
+            backgroundColor: AppColors.primary,
+          ),
+        );
+        Navigator.pop(context);
       }
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('An unexpected error occurred: ${e.toString()}')),
+          SnackBar(
+            content: Text('Submission Error: ${e.toString()}'),
+            duration: const Duration(seconds: 5),
+          ),
         );
       }
     } finally {
