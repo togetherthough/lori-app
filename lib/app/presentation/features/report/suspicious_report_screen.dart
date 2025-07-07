@@ -12,6 +12,7 @@ import 'package:geolocator/geolocator.dart';
 
 import 'package:lori/app/domain/models/report.dart';
 import 'package:lori/app/presentation/providers/report_provider.dart';
+import 'package:lori/app/presentation/widgets/emergency_type_option.dart';
 
 class SuspiciousReportScreen extends StatefulWidget {
   const SuspiciousReportScreen({super.key});
@@ -30,6 +31,7 @@ class _SuspiciousReportScreenState extends State<SuspiciousReportScreen> {
   Timer? _debounceTimer;
   bool _isSubmitting = false;
   bool _isSelectingLocation = false;
+  String _selectedPersonRole = '';
 
   final Map<String, bool> _selectedOptionsMap = {
     'Suspicious Person': false,
@@ -185,15 +187,59 @@ class _SuspiciousReportScreenState extends State<SuspiciousReportScreen> {
                   TextField(
                     controller: _descriptionController,
                     decoration: const InputDecoration(
-                      hintText: 'Provide a description here...',
-                      border: OutlineInputBorder(),
+                      hintText: 'Provide as much detail as possible',
                     ),
-                    maxLines: 4,
+                    maxLines: 3,
                   ),
                 ],
               ),
             ),
-
+            const Divider(color: AppColors.divider),
+            Padding(
+              padding: const EdgeInsets.all(16.0),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Text(
+                    'Person Involved',
+                    style: TextStyle(
+                      fontSize: 18,
+                      fontWeight: FontWeight.bold,
+                      color: AppColors.mainText,
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+                  GridView.count(
+                    shrinkWrap: true,
+                    physics: const NeverScrollableScrollPhysics(),
+                    crossAxisCount: 2,
+                    childAspectRatio: 1.2,
+                    mainAxisSpacing: 12,
+                    crossAxisSpacing: 12,
+                    children: [
+                      EmergencyTypeOption(
+                        icon: Icons.person,
+                        label: 'I was involved',
+                        isSelected: _selectedPersonRole == 'Victim',
+                        onTap: () => _selectPersonRole('Victim'),
+                      ),
+                      EmergencyTypeOption(
+                        icon: Icons.visibility,
+                        label: 'I saw it happen',
+                        isSelected: _selectedPersonRole == 'Witness',
+                        onTap: () => _selectPersonRole('Witness'),
+                      ),
+                      EmergencyTypeOption(
+                        icon: Icons.question_mark,
+                        label: 'Other',
+                        isSelected: _selectedPersonRole == 'Other',
+                        onTap: () => _selectPersonRole('Other'),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
             const Divider(color: AppColors.divider),
 
             // Location & Time section
@@ -431,6 +477,12 @@ class _SuspiciousReportScreenState extends State<SuspiciousReportScreen> {
     });
   }
 
+  void _selectPersonRole(String role) {
+    setState(() {
+      _selectedPersonRole = role;
+    });
+  }
+
   void _toggleOption(String option) {
     setState(() {
       _selectedOptionsMap[option] = !_selectedOptionsMap[option]!;
@@ -454,6 +506,13 @@ class _SuspiciousReportScreenState extends State<SuspiciousReportScreen> {
     if (_descriptionController.text.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Please provide a description')),
+      );
+      return;
+    }
+
+    if (_selectedPersonRole.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Please select the role of the person involved')),
       );
       return;
     }
@@ -485,7 +544,7 @@ class _SuspiciousReportScreenState extends State<SuspiciousReportScreen> {
         status: ReportStatus.pending,
         categories: _selectedOptions,
         reportTo: 'lori',
-        personInvolved: null,
+        personInvolved: _selectedPersonRole,
       );
 
       await reportProvider.submitReport(newReport);
