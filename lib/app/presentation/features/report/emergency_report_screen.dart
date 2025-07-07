@@ -64,7 +64,9 @@ class _EmergencyReportScreenState extends State<EmergencyReportScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
+    return GestureDetector(
+      onTap: () => FocusScope.of(context).unfocus(),
+      child: Scaffold(
       appBar: AppBar(
         title: const Text('Report Emergency'),
         leading: IconButton(
@@ -427,7 +429,7 @@ class _EmergencyReportScreenState extends State<EmergencyReportScreen> {
           ],
         ),
       ),
-    );
+    ));
   }
 
   void _selectEmergencyType(String type) {

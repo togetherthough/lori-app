@@ -75,7 +75,9 @@ class _SuspiciousReportScreenState extends State<SuspiciousReportScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
+    return GestureDetector(
+      onTap: () => FocusScope.of(context).unfocus(),
+      child: Scaffold(
       appBar: AppBar(
         title: const Text('Report Suspicious Activity'),
         leading: IconButton(
@@ -432,7 +434,7 @@ class _SuspiciousReportScreenState extends State<SuspiciousReportScreen> {
           ],
         ),
       ),
-    );
+    ));
   }
 
   void _onSearchChanged(String query) {

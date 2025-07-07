@@ -186,27 +186,40 @@ class _HomeScreenState extends State<HomeScreen> {
                   };
                 }).toList();
 
-                return PlatformMap(
-                  latitude: locationProvider.latitude,
-                  longitude: locationProvider.longitude,
-                  markers: reportMarkers,
-                  onMapCreated: (controller) {
-                    locationProvider.onMapCreated(controller);
-                    if (!_mapController.isCompleted) {
-                      _mapController.complete(controller);
-                    }
+                return GestureDetector(
+                  onTap: () {
+                    FocusScope.of(context).unfocus();
+                    final locationProvider = Provider.of<LocationProvider>(context, listen: false);
+                    locationProvider.clearSearch();
+                    _searchController.clear();
                   },
-                  onCameraMove: _onCameraMove,
-                  onMapTap: (_) => locationProvider.clearSearch(),
-                  onMarkerTap: (marker) {
-                    // Extract the report ID from the marker ID
-                    final reportId = marker.markerId.value;
-                    Navigator.pushNamed(
-                      context,
-                      AppRouter.reportDetailsRoute,
-                      arguments: reportId,
-                    );
-                  },
+                  child: PlatformMap(
+                    latitude: locationProvider.latitude,
+                    longitude: locationProvider.longitude,
+                    markers: reportMarkers,
+                    onMapCreated: (controller) {
+                      locationProvider.onMapCreated(controller);
+                      if (!_mapController.isCompleted) {
+                        _mapController.complete(controller);
+                      }
+                    },
+                    onCameraMove: _onCameraMove,
+                    onMapTap: (_) {
+                      final locationProvider = Provider.of<LocationProvider>(context, listen: false);
+                      locationProvider.clearSearch();
+                      _searchController.clear();
+                      FocusScope.of(context).unfocus();
+                    },
+                    onMarkerTap: (marker) {
+                      // Extract the report ID from the marker ID
+                      final reportId = marker.markerId.value;
+                      Navigator.pushNamed(
+                        context,
+                        AppRouter.reportDetailsRoute,
+                        arguments: reportId,
+                      );
+                    },
+                  ),
                 );
               },
             ),
