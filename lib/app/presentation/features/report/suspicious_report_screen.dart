@@ -480,7 +480,8 @@ class _SuspiciousReportScreenState extends State<SuspiciousReportScreen> {
         incidentLongitude: locationProvider.longitude, // The location selected by the user
         filingLatitude: position.latitude, // The actual GPS location of the device
         filingLongitude: position.longitude, // The actual GPS location of the device
-        timestamp: _isRightNow ? DateTime.now() : _selectedDateTime,
+        timestamp: DateTime.now(),
+        event_timestamp: _isRightNow ? DateTime.now() : _selectedDateTime,
         status: ReportStatus.pending,
         categories: _selectedOptions,
         reportTo: 'lori',

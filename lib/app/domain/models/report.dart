@@ -14,7 +14,7 @@ enum ReportStatus {
 class Report {
   final String id;
   final ReportType type;
-  
+
   final String description;
   final String location;
   final DateTime timestamp;
@@ -28,11 +28,11 @@ class Report {
 
   final String? personInvolved;
   final String? reportTo;
+  final DateTime? event_timestamp;
 
   const Report({
     required this.id,
     required this.type,
-    
     required this.description,
     required this.location,
     required this.timestamp,
@@ -44,6 +44,7 @@ class Report {
     required this.filingLongitude,
     this.personInvolved,
     this.reportTo,
+    this.event_timestamp,
   });
 
   // Convert Report to Map for storage
@@ -51,7 +52,6 @@ class Report {
     return {
       'id': id,
       'type': type.toString().split('.').last,
-      
       'description': description,
       'location': location,
       'timestamp': timestamp.toIso8601String(),
@@ -61,6 +61,7 @@ class Report {
       'filing_location': 'POINT($filingLongitude $filingLatitude)',
       'person_involved': personInvolved,
       'report_to': reportTo,
+      'event_timestamp': event_timestamp?.toIso8601String(),
     };
   }
 
@@ -72,7 +73,8 @@ class Report {
       final stripped = pointString.replaceAll('POINT(', '').replaceAll(')', '');
       final parts = stripped.split(' ');
       if (parts.length != 2) return (0.0, 0.0);
-      return (double.tryParse(parts[1]) ?? 0.0, double.tryParse(parts[0]) ?? 0.0); // lat, lng
+      return (double.tryParse(parts[1]) ?? 0.0,
+          double.tryParse(parts[0]) ?? 0.0); // lat, lng
     }
 
     final incidentPoint = _parsePoint(json['incident_location']);
@@ -84,7 +86,6 @@ class Report {
         (e) => e.toString().split('.').last == json['type'],
         orElse: () => ReportType.suspicious,
       ),
-      
       description: json['description'],
       location: json['location'] ?? '',
       timestamp: DateTime.parse(json['timestamp']),
@@ -99,6 +100,9 @@ class Report {
       filingLongitude: filingPoint.$2,
       personInvolved: json['person_involved'],
       reportTo: json['report_to'],
+      event_timestamp: json['event_timestamp'] != null
+          ? DateTime.parse(json['event_timestamp'])
+          : null,
     );
   }
 }

@@ -532,17 +532,17 @@ class _EmergencyReportScreenState extends State<EmergencyReportScreen> {
       );
 
       debugPrint('[_handleSubmit] All validations passed. Creating report object.');
-    final newReport = Report(
+      final newReport = Report(
         id: const Uuid().v4(),
         type: ReportType.emergency,
-        
         description: _descriptionController.text.trim(),
         location: _locationController.text,
         incidentLatitude: locationProvider.latitude,
         incidentLongitude: locationProvider.longitude,
         filingLatitude: position.latitude,
         filingLongitude: position.longitude,
-        timestamp: _isRightNow ? DateTime.now() : _selectedDateTime,
+        timestamp: DateTime.now(),
+        event_timestamp: _isRightNow ? DateTime.now() : _selectedDateTime,
         status: ReportStatus.pending,
         categories: [_selectedEmergencyType],
         personInvolved: _selectedPersonRole,
