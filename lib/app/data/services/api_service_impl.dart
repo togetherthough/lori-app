@@ -144,9 +144,15 @@ class ApiServiceImpl implements ApiService {
 
   @override
   Future<List<Report>> getAllReports() async {
-    // This is a placeholder implementation. The primary data source is Supabase.
-    await Future.delayed(const Duration(seconds: 1));
-    return [];
+    try {
+      final response = await _supabaseClient.from('reports').select();
+
+      final reports = response.map((json) => Report.fromJson(json)).toList();
+      return reports;
+    } catch (e) {
+      debugPrint('Error fetching all reports: $e');
+      rethrow;
+    }
   }
 
   @override
