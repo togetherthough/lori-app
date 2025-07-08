@@ -4,9 +4,11 @@ import 'package:lori/app/presentation/core/theme/app_colors.dart';
 import 'package:lori/app/presentation/providers/auth_provider.dart';
 import 'package:lori/app/presentation/providers/report_provider.dart';
 import 'package:lori/app/presentation/providers/settings_provider.dart';
-import 'package:lori/app/presentation/routes/app_router.dart';
+import 'package:lori/app/presentation/features/auth/auth_gate.dart';
 import 'package:lori/app/presentation/widgets/settings_item.dart';
 import 'package:lori/app/presentation/widgets/previous_report_item.dart';
+import 'package:lori/app/domain/models/report.dart';
+import 'package:intl/intl.dart';
 
 class AccountScreen extends StatefulWidget {
   const AccountScreen({super.key});
@@ -21,7 +23,9 @@ class _AccountScreenState extends State<AccountScreen> {
   @override
   void initState() {
     super.initState();
-    _loadUserData();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _loadUserData();
+    });
   }
 
   Future<void> _loadUserData() async {
@@ -59,7 +63,10 @@ class _AccountScreenState extends State<AccountScreen> {
     await authProvider.signOut();
     
     if (mounted) {
-      Navigator.pushReplacementNamed(context, AppRouter.loginRoute);
+      Navigator.of(context).pushAndRemoveUntil(
+        MaterialPageRoute(builder: (context) => const AuthGate()),
+        (route) => false,
+      );
     }
   }
   
@@ -95,12 +102,42 @@ class _AccountScreenState extends State<AccountScreen> {
     }
   }
 
+  String _formatEnumName(String enumName) {
+    if (enumName.isEmpty) return '';
+    return enumName[0].toUpperCase() + enumName.substring(1);
+  }
+
+  Color _getStatusColor(ReportStatus status) {
+    switch (status) {
+      case ReportStatus.resolved:
+        return AppColors.green;
+      case ReportStatus.inProgress:
+        return Colors.orange;
+      case ReportStatus.pending:
+        return AppColors.secondaryText;
+    }
+  }
+
+  IconData _getReportIcon(ReportType type) {
+    switch (type) {
+      case ReportType.emergency:
+        return Icons.local_hospital;
+      case ReportType.suspicious:
+        return Icons.warning_amber_rounded;
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final authProvider = Provider.of<AuthProvider>(context);
     final reportProvider = Provider.of<ReportProvider>(context);
     final settingsProvider = Provider.of<SettingsProvider>(context);
     
+    final user = authProvider.user;
+    final userName = user?.name ?? 'Guest User';
+    final userEmail = user?.email ?? '';
+    final profileImageUrl = user?.profileImageUrl;
+
     return Scaffold(
       appBar: AppBar(
         title: const Text('Account'),
@@ -129,33 +166,44 @@ class _AccountScreenState extends State<AccountScreen> {
                         Container(
                           width: 60,
                           height: 60,
-                          decoration: const BoxDecoration(
+                          decoration: BoxDecoration(
                             shape: BoxShape.circle,
-                            color: AppColors.buttonBackground,
+                            color: AppColors.secondaryText.withOpacity(0.2),
+                            image: profileImageUrl != null
+                                ? DecorationImage(
+                                    image: NetworkImage(profileImageUrl),
+                                    fit: BoxFit.cover,
+                                  )
+                                : null,
                           ),
-                          child: const Center(
-                            child: Icon(
-                              Icons.person,
-                              color: AppColors.mainText,
-                              size: 30,
-                            ),
-                          ),
+                          child: profileImageUrl == null
+                              ? Center(
+                                  child: Text(
+                                    userName.isNotEmpty ? userName.substring(0, 1).toUpperCase() : 'G',
+                                    style: const TextStyle(
+                                      fontSize: 24,
+                                      fontWeight: FontWeight.bold,
+                                      color: AppColors.mainText,
+                                    ),
+                                  ),
+                                )
+                              : null,
                         ),
                         const SizedBox(width: 16),
-                        const Column(
+                        Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Text(
-                              'Jane Doe',
-                              style: TextStyle(
+                              userName,
+                              style: const TextStyle(
                                 fontSize: 18,
                                 fontWeight: FontWeight.bold,
                                 color: AppColors.mainText,
                               ),
                             ),
                             Text(
-                              'jane.doe@example.com',
-                              style: TextStyle(
+                              userEmail,
+                              style: const TextStyle(
                                 fontSize: 14,
                                 color: AppColors.secondaryText,
                               ),
@@ -166,53 +214,15 @@ class _AccountScreenState extends State<AccountScreen> {
                     ),
                   ),
                   
-                  // ID Verification section
-                  Container(
-                    padding: const EdgeInsets.all(16),
-                    child: Row(
-                      children: [
-                        const Icon(
-                          Icons.verified_user_outlined,
-                          color: AppColors.secondaryText,
-                        ),
-                        const SizedBox(width: 8),
-                        const Text(
-                          'ID Verification',
-                          style: TextStyle(
-                            color: AppColors.secondaryText,
-                          ),
-                        ),
-                        const Spacer(),
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 8,
-                            vertical: 4,
-                          ),
-                          decoration: BoxDecoration(
-                            color: AppColors.green,
-                            borderRadius: BorderRadius.circular(4),
-                          ),
-                          child: const Text(
-                            'Verified',
-                            style: TextStyle(
-                              color: Colors.white,
-                              fontSize: 12,
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-
                   const Divider(color: AppColors.divider),
 
                   // Previous Reports section
-                  const Padding(
-                    padding: EdgeInsets.all(16),
+                  Padding(
+                    padding: const EdgeInsets.all(16.0),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text(
+                        const Text(
                           'Previous Reports',
                           style: TextStyle(
                             fontSize: 18,
@@ -220,41 +230,39 @@ class _AccountScreenState extends State<AccountScreen> {
                             color: AppColors.mainText,
                           ),
                         ),
-                        SizedBox(height: 16),
-                        
-                        // List of previous reports
-                        PreviousReportItem(
-                          title: 'Suspicious Activity',
-                          location: 'Elm Street Park',
-                          date: '2023-10-25 14:30',
-                          status: 'Resolved',
-                          statusColor: AppColors.green,
-                          icon: Icons.warning_amber_rounded,
-                        ),
-                        SizedBox(height: 12),
-                        
-                        PreviousReportItem(
-                          title: 'Car Accident',
-                          location: 'Main Street',
-                          date: '2023-10-20 09:15',
-                          status: 'Resolved',
-                          statusColor: AppColors.green,
-                          icon: Icons.car_crash_outlined,
-                        ),
+                        const SizedBox(height: 16),
+                        reportProvider.userReports.isEmpty
+                            ? const Text('No reports submitted yet.')
+                            : ListView.builder(
+                                shrinkWrap: true,
+                                physics: const NeverScrollableScrollPhysics(),
+                                itemCount: reportProvider.userReports.length,
+                                itemBuilder: (context, index) {
+                                  final report = reportProvider.userReports[index];
+                                  return PreviousReportItem(
+                                    title: _formatEnumName(report.type.name),
+                                    location: report.location,
+                                    date: DateFormat('yyyy-MM-dd HH:mm').format(report.timestamp.toLocal()),
+                                    status: _formatEnumName(report.status.name),
+                                    statusColor: _getStatusColor(report.status),
+                                    icon: _getReportIcon(report.type),
+                                  );
+                                },
+                              ),
                       ],
                     ),
                   ),
-                  
+
                   const Divider(color: AppColors.divider),
-                  
-                  // Notification Settings section
+
+                  // Settings section
                   Padding(
-                    padding: const EdgeInsets.all(16),
+                    padding: const EdgeInsets.all(16.0),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         const Text(
-                          'Notification Settings',
+                          'Settings',
                           style: TextStyle(
                             fontSize: 18,
                             fontWeight: FontWeight.bold,
@@ -263,88 +271,30 @@ class _AccountScreenState extends State<AccountScreen> {
                         ),
                         const SizedBox(height: 16),
                         
-                        // Notification settings
-                        Row(
-                          children: [
-                            const Icon(
-                              Icons.notifications_outlined,
-                              color: AppColors.secondaryText,
-                            ),
-                            const SizedBox(width: 16),
-                            const Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text(
-                                    'Push Notifications',
-                                    style: TextStyle(
-                                      color: AppColors.mainText,
-                                      fontSize: 16,
-                                    ),
-                                  ),
-                                  Text(
-                                    'Receive alerts and updates',
-                                    style: TextStyle(
-                                      color: AppColors.secondaryText,
-                                      fontSize: 12,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                            Switch(
-                              value: settingsProvider.notificationsEnabled,
-                              onChanged: (value) => _toggleNotifications(settingsProvider),
-                              activeColor: AppColors.green,
-                            ),
-                          ],
+                        // Notifications toggle
+                        SettingsItem(
+                          icon: Icons.notifications_outlined,
+                          title: 'Push Notifications',
+                          subtitle: 'Receive updates and alerts',
+                          trailing: Switch(
+                            value: settingsProvider.notificationsEnabled,
+                            onChanged: (_) => _toggleNotifications(settingsProvider),
+                            activeColor: AppColors.green,
+                          ),
                         ),
                         
                         const SizedBox(height: 16),
-                        
-                        Row(
-                          children: [
-                            const Icon(
-                              Icons.location_on_outlined,
-                              color: AppColors.secondaryText,
-                            ),
-                            const SizedBox(width: 16),
-                            const Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text(
-                                    'Location Sharing',
-                                    style: TextStyle(
-                                      color: AppColors.mainText,
-                                      fontSize: 16,
-                                    ),
-                                  ),
-                                  Text(
-                                    'Share your location with trusted contacts',
-                                    style: TextStyle(
-                                      color: AppColors.secondaryText,
-                                      fontSize: 12,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                            Switch(
-                              value: settingsProvider.locationSharingEnabled,
-                              onChanged: (value) => _toggleLocationSharing(settingsProvider),
-                              activeColor: AppColors.green,
-                            ),
-                          ],
-                        ),
-                        
-                        const SizedBox(height: 16),
-                        
-                        _buildNotificationSetting(
-                          icon: Icons.security,
-                          title: 'Security Updates',
-                          subtitle: 'Receive important security announcements',
-                          isEnabled: true,
+
+                        // Location sharing toggle
+                        SettingsItem(
+                          icon: Icons.location_on_outlined,
+                          title: 'Location Sharing',
+                          subtitle: 'Allow access to your location for better features',
+                          trailing: Switch(
+                            value: settingsProvider.locationSharingEnabled,
+                            onChanged: (_) => _toggleLocationSharing(settingsProvider),
+                            activeColor: AppColors.green,
+                          ),
                         ),
                       ],
                     ),
@@ -352,27 +302,27 @@ class _AccountScreenState extends State<AccountScreen> {
 
                   const Divider(color: AppColors.divider),
 
-                  // Account Settings section
-                  const Padding(
-                    padding: EdgeInsets.all(16),
+                  // More Options section
+                  Padding(
+                    padding: const EdgeInsets.all(16.0),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text(
-                          'Account Settings',
+                        const Text(
+                          'More Options',
                           style: TextStyle(
                             fontSize: 18,
                             fontWeight: FontWeight.bold,
                             color: AppColors.mainText,
                           ),
                         ),
-                        SizedBox(height: 16),
+                        const SizedBox(height: 16),
                         
-                        // Settings items
                         SettingsItem(
                           icon: Icons.person_outline,
                           title: 'Profile Information',
                           subtitle: 'Manage your personal details',
+                          onTap: () { /* TODO: Navigate to Profile Info Screen */ },
                         ),
                         Divider(color: AppColors.divider),
                         
@@ -380,20 +330,7 @@ class _AccountScreenState extends State<AccountScreen> {
                           icon: Icons.lock_outline,
                           title: 'Change Password',
                           subtitle: 'Update your account password',
-                        ),
-                        Divider(color: AppColors.divider),
-                        
-                        SettingsItem(
-                          icon: Icons.privacy_tip_outlined,
-                          title: 'Privacy Settings',
-                          subtitle: 'Control your data and sharing preferences',
-                        ),
-                        Divider(color: AppColors.divider),
-                        
-                        SettingsItem(
-                          icon: Icons.settings,
-                          title: 'App Preferences',
-                          subtitle: 'Customize app behavior and notifications',
+                          onTap: () { /* TODO: Navigate to Change Password Screen */ },
                         ),
                       ],
                     ),
@@ -402,12 +339,12 @@ class _AccountScreenState extends State<AccountScreen> {
                   const Divider(color: AppColors.divider),
 
                   // Account Actions section
-                  const Padding(
-                    padding: EdgeInsets.all(16),
+                  Padding(
+                    padding: const EdgeInsets.all(16),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text(
+                        const Text(
                           'Account Actions',
                           style: TextStyle(
                             fontSize: 18,
@@ -415,16 +352,7 @@ class _AccountScreenState extends State<AccountScreen> {
                             color: AppColors.mainText,
                           ),
                         ),
-                        SizedBox(height: 16),
-                        
-                        // Pause account
-                        SettingsItem(
-                          icon: Icons.pause_circle_outline,
-                          title: 'Pause Account',
-                          subtitle: 'Temporarily disable your account',
-                          iconColor: AppColors.secondaryText,
-                        ),
-                        Divider(color: AppColors.divider),
+                        const SizedBox(height: 16),
                         
                         // Delete account
                         SettingsItem(
@@ -433,6 +361,7 @@ class _AccountScreenState extends State<AccountScreen> {
                           subtitle: 'Permanently delete your account and data',
                           iconColor: AppColors.emergency,
                           textColor: AppColors.emergency,
+                          onTap: () { /* TODO: Show confirmation dialog */ },
                         ),
                       ],
                     ),
@@ -445,46 +374,4 @@ class _AccountScreenState extends State<AccountScreen> {
     );
   }
 
-  Widget _buildNotificationSetting({
-    required IconData icon,
-    required String title,
-    required String subtitle,
-    required bool isEnabled,
-  }) {
-    return Row(
-      children: [
-        Icon(
-          icon,
-          color: AppColors.secondaryText,
-        ),
-        const SizedBox(width: 16),
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                title,
-                style: const TextStyle(
-                  color: AppColors.mainText,
-                  fontSize: 16,
-                ),
-              ),
-              Text(
-                subtitle,
-                style: const TextStyle(
-                  color: AppColors.secondaryText,
-                  fontSize: 12,
-                ),
-              ),
-            ],
-          ),
-        ),
-        Switch(
-          value: isEnabled,
-          onChanged: (value) {},
-          activeColor: AppColors.green,
-        ),
-      ],
-    );
-  }
 }

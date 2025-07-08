@@ -8,6 +8,7 @@ class SettingsItem extends StatelessWidget {
   final VoidCallback? onTap;
   final Color? iconColor;
   final Color? textColor;
+  final Widget? trailing;
 
   const SettingsItem({
     super.key,
@@ -17,6 +18,7 @@ class SettingsItem extends StatelessWidget {
     this.onTap,
     this.iconColor,
     this.textColor,
+    this.trailing,
   });
 
   @override
@@ -55,10 +57,11 @@ class SettingsItem extends StatelessWidget {
                 ],
               ),
             ),
-            const Icon(
-              Icons.chevron_right,
-              color: AppColors.secondaryText,
-            ),
+            trailing ??
+                const Icon(
+                  Icons.chevron_right,
+                  color: AppColors.secondaryText,
+                ),
           ],
         ),
       ),

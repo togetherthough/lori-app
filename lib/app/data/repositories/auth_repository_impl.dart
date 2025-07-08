@@ -85,7 +85,7 @@ class AuthRepositoryImpl implements AuthRepository {
     try {
       await _supabaseClient.auth.signInWithOAuth(
         supabase.OAuthProvider.google,
-        redirectTo: kIsWeb ? null : 'com.togetherthough.lori://auth-callback',
+        redirectTo: 'com.togetherthough.lori://auth-callback',
       );
     } catch (e) {
       print(e);
