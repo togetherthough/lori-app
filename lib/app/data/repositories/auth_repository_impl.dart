@@ -1,0 +1,98 @@
+import 'dart:async';
+
+import 'package:flutter/foundation.dart';
+import 'package:supabase_flutter/supabase_flutter.dart' as supabase;
+import 'package:lori/app/domain/models/user.dart';
+import 'package:lori/app/domain/repositories/auth_repository.dart';
+
+class AuthRepositoryImpl implements AuthRepository {
+  final supabase.SupabaseClient _supabaseClient;
+
+  AuthRepositoryImpl({supabase.SupabaseClient? supabaseClient})
+      : _supabaseClient = supabaseClient ?? supabase.Supabase.instance.client;
+
+  @override
+  Stream<User?> get authStateChanges {
+    return _supabaseClient.auth.onAuthStateChange.map((authState) {
+      final supabaseUser = authState.session?.user;
+      if (supabaseUser == null) {
+        return null;
+      }
+      return User(
+        id: supabaseUser.id,
+        email: supabaseUser.email ?? '',
+        name: supabaseUser.userMetadata?['full_name'] ?? '',
+        isVerified: supabaseUser.emailConfirmedAt != null,
+        monitoredAreas: [],
+        notificationSettings: {},
+      );
+    });
+  }
+
+  @override
+  Future<User?> createUserWithEmailAndPassword(String email, String password) async {
+    try {
+      final response = await _supabaseClient.auth.signUp(
+        email: email,
+        password: password,
+      );
+      final supabaseUser = response.user;
+      if (supabaseUser == null) {
+        return null;
+      }
+      return User(
+        id: supabaseUser.id,
+        email: supabaseUser.email ?? '',
+        name: supabaseUser.userMetadata?['full_name'] ?? '',
+        isVerified: supabaseUser.emailConfirmedAt != null,
+        monitoredAreas: [],
+        notificationSettings: {},
+      );
+    } catch (e) {
+      print(e);
+      return null;
+    }
+  }
+
+  @override
+  Future<User?> signInWithEmailAndPassword(String email, String password) async {
+    try {
+      final response = await _supabaseClient.auth.signInWithPassword(
+        email: email,
+        password: password,
+      );
+      final supabaseUser = response.user;
+      if (supabaseUser == null) {
+        return null;
+      }
+      return User(
+        id: supabaseUser.id,
+        email: supabaseUser.email ?? '',
+        name: supabaseUser.userMetadata?['full_name'] ?? '',
+        isVerified: supabaseUser.emailConfirmedAt != null,
+        monitoredAreas: [],
+        notificationSettings: {},
+      );
+    } catch (e) {
+      print(e);
+      return null;
+    }
+  }
+
+  @override
+  Future<void> signInWithGoogle() async {
+    try {
+      await _supabaseClient.auth.signInWithOAuth(
+        supabase.OAuthProvider.google,
+        redirectTo: kIsWeb ? null : 'io.supabase.flutterquickstart://login-callback/',
+      );
+    } catch (e) {
+      print(e);
+    }
+  }
+
+  @override
+  Future<void> signOut() async {
+    await _supabaseClient.auth.signOut();
+  }
+}

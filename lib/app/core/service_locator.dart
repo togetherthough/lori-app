@@ -1,4 +1,6 @@
+import 'package:lori/app/data/repositories/auth_repository_impl.dart';
 import 'package:lori/app/data/repositories/supabase_report_repository.dart';
+import 'package:lori/app/domain/repositories/auth_repository.dart';
 import 'package:lori/app/data/services/api_service.dart';
 import 'package:lori/app/data/services/api_service_impl.dart';
 import 'package:lori/app/data/services/local_storage_service.dart';
@@ -24,6 +26,7 @@ class ServiceLocator {
   
   // Repositories
   late ReportRepository _reportRepository;
+  late AuthRepository _authRepository;
   
   // Providers
   late AuthProvider _authProvider;
@@ -39,15 +42,15 @@ class ServiceLocator {
     
     // Initialize repositories
     _reportRepository = SupabaseReportRepository();
+    _authRepository = AuthRepositoryImpl();
     
     // Initialize providers
-    _authProvider = AuthProvider(_apiService, _localStorageService);
+    _authProvider = AuthProvider(_authRepository);
     _reportProvider = ReportProvider(_reportRepository);
     _settingsProvider = SettingsProvider(_apiService, _localStorageService);
     _locationProvider = LocationProvider();
     
     // Initialize provider states
-    await _authProvider.initialize();
     await _settingsProvider.initialize();
   }
   
@@ -57,6 +60,7 @@ class ServiceLocator {
   
   // Repository getters
   ReportRepository get reportRepository => _reportRepository;
+  AuthRepository get authRepository => _authRepository;
   
   // Provider getters
   AuthProvider get authProvider => _authProvider;

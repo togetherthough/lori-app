@@ -8,6 +8,7 @@ class CustomButton extends StatelessWidget {
   final Color? backgroundColor;
   final Color? textColor;
   final bool isOutlined;
+  final bool isSecondary;
 
   const CustomButton({
     super.key,
@@ -17,6 +18,7 @@ class CustomButton extends StatelessWidget {
     this.backgroundColor,
     this.textColor,
     this.isOutlined = false,
+    this.isSecondary = false,
   });
 
   @override
@@ -26,13 +28,13 @@ class CustomButton extends StatelessWidget {
       child: ElevatedButton(
         onPressed: onPressed,
         style: ElevatedButton.styleFrom(
-          backgroundColor: backgroundColor ?? (isOutlined ? Colors.transparent : AppColors.buttonBackground),
-          foregroundColor: textColor ?? AppColors.mainText,
+          backgroundColor: backgroundColor ?? (isOutlined || isSecondary ? Colors.transparent : AppColors.buttonBackground),
+          foregroundColor: textColor ?? (isSecondary ? AppColors.mainText : AppColors.mainText),
           padding: const EdgeInsets.symmetric(vertical: 16),
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(8),
-            side: isOutlined 
-                ? const BorderSide(color: AppColors.mainText) 
+            side: isOutlined || isSecondary
+                ? const BorderSide(color: AppColors.mainText)
                 : BorderSide.none,
           ),
         ),

@@ -3,15 +3,7 @@ import 'package:lori/app/domain/models/user.dart';
 
 /// Service responsible for making API calls to the backend
 abstract class ApiService {
-  /// Authentication methods
-  Future<User> signInAnonymously();
-  Future<User> signInWithGoogle();
-  Future<User> signInWithFacebook();
-  Future<User> linkAccountWithEmail(String email, String password);
-  Future<bool> signOut();
-  
   /// User methods
-  Future<User> getCurrentUser();
   Future<User> updateUserProfile(User user);
   Future<bool> verifyUserIdentity(Map<String, dynamic> verificationData);
   

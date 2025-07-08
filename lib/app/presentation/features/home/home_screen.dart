@@ -1,18 +1,17 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
+import 'package:lori/app/presentation/features/report/emergency_report_screen.dart';
+import 'package:lori/app/presentation/features/report/report_details_screen.dart';
+import 'package:lori/app/presentation/features/report/suspicious_report_screen.dart';
 import 'package:provider/provider.dart';
 import 'package:lori/app/presentation/core/theme/app_colors.dart';
 import 'package:lori/app/presentation/providers/auth_provider.dart';
 import 'package:lori/app/presentation/providers/location_provider.dart';
 import 'package:lori/app/presentation/providers/report_provider.dart';
-import 'package:lori/app/presentation/routes/app_router.dart';
 import 'package:lori/app/presentation/widgets/platform_map.dart';
 import 'package:google_maps_flutter/google_maps_flutter.dart';
 import 'package:flutter/foundation.dart';
-
 import 'package:url_launcher/url_launcher.dart';
-
-
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
@@ -167,6 +166,69 @@ class _HomeScreenState extends State<HomeScreen> {
     final locationProvider = Provider.of<LocationProvider>(context);
 
     return Scaffold(
+      drawer: Drawer(
+        child: ListView(
+          padding: EdgeInsets.zero,
+          children: [
+            Builder(builder: (context) {
+              final user = Provider.of<AuthProvider>(context, listen: false).user;
+
+              if (user == null) {
+                // Guest user view
+                return const UserAccountsDrawerHeader(
+                  accountName: Text('Guest'),
+                  accountEmail: Text(''),
+                  currentAccountPicture: CircleAvatar(
+                    backgroundColor: Colors.grey,
+                    child: Icon(Icons.person, size: 40, color: Colors.white),
+                  ),
+                );
+              }
+
+              // Authenticated user view
+              final String userName = user.name;
+              final String? avatarUrl = user.profileImageUrl;
+              final String email = user.email;
+
+              return UserAccountsDrawerHeader(
+                accountName: Text(userName),
+                accountEmail: Text(email),
+                currentAccountPicture: CircleAvatar(
+                  backgroundColor: Colors.grey,
+                  backgroundImage: (avatarUrl != null && avatarUrl.isNotEmpty) ? NetworkImage(avatarUrl) : null,
+                  child: (avatarUrl == null || avatarUrl.isEmpty)
+                      ? Text(
+                          (userName.isNotEmpty)
+                              ? userName[0].toUpperCase()
+                              : (email.isNotEmpty) ? email[0].toUpperCase() : 'A',
+                          style: const TextStyle(fontSize: 40.0, color: Colors.white),
+                        )
+                      : null,
+                ),
+              );
+            }),
+            ListTile(
+              leading: const Icon(Icons.person_outline),
+              title: const Text('Profile'),
+              onTap: () { /* TODO: Implement Profile Screen Navigation */ },
+            ),
+            ListTile(
+              leading: const Icon(Icons.settings_outlined),
+              title: const Text('Settings'),
+              onTap: () { /* TODO: Implement Settings Screen Navigation */ },
+            ),
+            const Divider(),
+            ListTile(
+              leading: const Icon(Icons.logout),
+              title: const Text('Sign Out'),
+              onTap: () {
+                authProvider.signOut();
+                Navigator.of(context).pop(); // Close the drawer
+              },
+            ),
+          ],
+        ),
+      ),
       body: Stack(
         children: [
           // Map view
@@ -211,12 +273,12 @@ class _HomeScreenState extends State<HomeScreen> {
                       FocusScope.of(context).unfocus();
                     },
                     onMarkerTap: (marker) {
-                      // Extract the report ID from the marker ID
                       final reportId = marker.markerId.value;
-                      Navigator.pushNamed(
+                      Navigator.push(
                         context,
-                        AppRouter.reportDetailsRoute,
-                        arguments: reportId,
+                        MaterialPageRoute(
+                          builder: (context) => ReportDetailsScreen(reportId: reportId),
+                        ),
                       );
                     },
                   ),
@@ -233,6 +295,30 @@ class _HomeScreenState extends State<HomeScreen> {
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
+                Builder(builder: (context) {
+                  return Container(
+                    height: 56,
+                    width: 56,
+                    decoration: BoxDecoration(
+                      color: AppColors.buttonBackground,
+                      shape: BoxShape.circle,
+                      boxShadow: [
+                        BoxShadow(
+                          color: Colors.black.withOpacity(0.1),
+                          blurRadius: 8,
+                          offset: const Offset(0, 2),
+                        ),
+                      ],
+                    ),
+                    child: IconButton(
+                      icon: const Icon(Icons.menu, color: AppColors.secondaryText, size: 30),
+                      onPressed: () {
+                        Scaffold.of(context).openDrawer();
+                      },
+                    ),
+                  );
+                }),
+                const SizedBox(width: 12),
                 Expanded(
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
@@ -296,64 +382,27 @@ class _HomeScreenState extends State<HomeScreen> {
                   ),
                 ),
                 const SizedBox(width: 12),
-                Column(
-                  children: [
-                    Container(
-                      height: 56, 
-                      width: 56,
-                      decoration: BoxDecoration(
-                        color: AppColors.buttonBackground,
-                        shape: BoxShape.circle,
-                        boxShadow: [
-                          BoxShadow(
-                            color: Colors.black.withOpacity(0.1),
-                            blurRadius: 8,
-                            offset: const Offset(0, 2),
-                          ),
-                        ],
+                Container(
+                  height: 56,
+                  width: 56,
+                  decoration: BoxDecoration(
+                    color: AppColors.buttonBackground,
+                    shape: BoxShape.circle,
+                    boxShadow: [
+                      BoxShadow(
+                        color: Colors.black.withOpacity(0.1),
+                        blurRadius: 8,
+                        offset: const Offset(0, 2),
                       ),
-                      child: IconButton(
-                        icon: authProvider.currentUser?.profileImageUrl != null
-                            ? ClipOval(
-                                child: Image.network(
-                                  authProvider.currentUser!.profileImageUrl!,
-                                  width: 56,
-                                  height: 56,
-                                  fit: BoxFit.cover,
-                                  errorBuilder: (context, error, stackTrace) =>
-                                      const Icon(Icons.person, color: AppColors.secondaryText, size: 30),
-                                ),
-                              )
-                            : const Icon(Icons.person, color: AppColors.secondaryText, size: 30),
-                        onPressed: () {
-                          Navigator.pushNamed(context, AppRouter.accountRoute);
-                        },
-                      ),
-                    ),
-                    const SizedBox(height: 12),
-                    Container(
-                      height: 56,
-                      width: 56,
-                      decoration: BoxDecoration(
-                        color: AppColors.buttonBackground,
-                        shape: BoxShape.circle,
-                        boxShadow: [
-                          BoxShadow(
-                            color: Colors.black.withOpacity(0.1),
-                            blurRadius: 8,
-                            offset: const Offset(0, 2),
-                          ),
-                        ],
-                      ),
-                      child: IconButton(
-                        icon: const Icon(Icons.my_location, color: AppColors.secondaryText, size: 30),
-                        onPressed: () {
-                          final locationProvider = Provider.of<LocationProvider>(context, listen: false);
-                          locationProvider.centerOnCurrentLocation();
-                        },
-                      ),
-                    ),
-                  ],
+                    ],
+                  ),
+                  child: IconButton(
+                    icon: const Icon(Icons.my_location, color: AppColors.secondaryText, size: 30),
+                    onPressed: () {
+                      final locationProvider = Provider.of<LocationProvider>(context, listen: false);
+                      locationProvider.centerOnCurrentLocation();
+                    },
+                  ),
                 ),
               ],
             ),
@@ -377,7 +426,7 @@ class _HomeScreenState extends State<HomeScreen> {
                         height: 48,
                         margin: const EdgeInsets.only(right: 8),
                         child: ElevatedButton.icon(
-                          onPressed: () => Navigator.pushNamed(context, AppRouter.suspiciousReportRoute),
+                          onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (context) => const SuspiciousReportScreen())),
                           icon: const Icon(Icons.report_outlined, color: AppColors.mainText),
                           label: const Text('Report'),
                           style: ElevatedButton.styleFrom(
@@ -412,7 +461,7 @@ class _HomeScreenState extends State<HomeScreen> {
                             _emergencyPressTimer?.cancel();
                           },
                           child: ElevatedButton.icon(
-                            onPressed: () => Navigator.pushNamed(context, AppRouter.emergencyReportRoute),
+                            onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (context) => const EmergencyReportScreen())),
                             icon: const Icon(Icons.warning_amber_rounded, color: Colors.white),
                             label: Text(_isEmergencyButtonPressed ? 'Hold for Emergency Call' : 'Emergency'),
                             style: ElevatedButton.styleFrom(
