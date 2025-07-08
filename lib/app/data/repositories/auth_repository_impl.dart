@@ -35,6 +35,7 @@ class AuthRepositoryImpl implements AuthRepository {
       final response = await _supabaseClient.auth.signUp(
         email: email,
         password: password,
+        emailRedirectTo: kIsWeb ? null : 'com.togetherthough.lori://auth-callback',
       );
       final supabaseUser = response.user;
       if (supabaseUser == null) {
@@ -84,7 +85,7 @@ class AuthRepositoryImpl implements AuthRepository {
     try {
       await _supabaseClient.auth.signInWithOAuth(
         supabase.OAuthProvider.google,
-        redirectTo: kIsWeb ? null : 'io.supabase.flutterquickstart://login-callback/',
+        redirectTo: kIsWeb ? null : 'com.togetherthough.lori://auth-callback',
       );
     } catch (e) {
       print(e);
