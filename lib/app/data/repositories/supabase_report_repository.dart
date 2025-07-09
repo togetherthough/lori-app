@@ -19,6 +19,12 @@ class SupabaseReportRepository implements ReportRepository {
     // We'll create a new map to ensure the keys match the database columns.
     final reportData = report.toJson();
 
+    final currentUser = _supabase.auth.currentUser;
+    if (currentUser == null) {
+      throw Exception('User is not authenticated.');
+    }
+    reportData['user_id'] = currentUser.id;
+
     debugPrint('[SupabaseReportRepository] Attempting to insert report...');
     debugPrint('[SupabaseReportRepository] Data: ${jsonEncode(reportData)}');
 
@@ -53,8 +59,35 @@ class SupabaseReportRepository implements ReportRepository {
   }
 
   @override
-  Future<List<Report>> getUserReports() {
-    throw UnimplementedError('getUserReports has not been implemented yet.');
+  Future<List<Report>> getUserReports() async {
+    final currentUser = _supabase.auth.currentUser;
+    if (currentUser == null) {
+      throw Exception('User is not authenticated.');
+    }
+
+    debugPrint('[SupabaseReportRepository] Fetching reports for user ${currentUser.id}...');
+    try {
+      final response = await _supabase
+          .from('reports')
+          .select()
+          .eq('user_id', currentUser.id);
+
+      if (response.isEmpty) {
+        debugPrint('[SupabaseReportRepository] No reports found for this user.');
+        return [];
+      }
+
+      final reports = (response as List)
+          .map((reportData) => Report.fromJson(reportData))
+          .toList();
+
+      debugPrint('[SupabaseReportRepository] Successfully fetched ${reports.length} reports.');
+      return reports;
+    } catch (e, stackTrace) {
+      debugPrint('[SupabaseReportRepository] ERROR fetching user reports: ${e.toString()}');
+      debugPrint(stackTrace.toString());
+      rethrow;
+    }
   }
 
   @override

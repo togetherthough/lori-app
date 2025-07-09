@@ -8,6 +8,8 @@ import 'package:lori/app/data/services/local_storage_service_impl.dart';
 import 'package:lori/app/domain/repositories/report_repository.dart';
 import 'package:lori/app/presentation/providers/auth_provider.dart';
 import 'package:lori/app/presentation/providers/location_provider.dart';
+import 'package:lori/app/data/repositories/favourite_place_repository.dart';
+import 'package:lori/app/presentation/providers/favourite_place_provider.dart';
 import 'package:lori/app/presentation/providers/report_provider.dart';
 import 'package:lori/app/presentation/providers/settings_provider.dart';
 
@@ -27,12 +29,14 @@ class ServiceLocator {
   // Repositories
   late ReportRepository _reportRepository;
   late AuthRepository _authRepository;
+  late FavouritePlaceRepository _favouritePlaceRepository;
   
   // Providers
   late AuthProvider _authProvider;
   late ReportProvider _reportProvider;
   late SettingsProvider _settingsProvider;
   late LocationProvider _locationProvider;
+  late FavouritePlaceProvider _favouritePlaceProvider;
   
   /// Initialize all dependencies
   Future<void> initialize() async {
@@ -43,12 +47,14 @@ class ServiceLocator {
     // Initialize repositories
     _reportRepository = SupabaseReportRepository();
     _authRepository = AuthRepositoryImpl();
+    _favouritePlaceRepository = FavouritePlaceRepository();
     
     // Initialize providers
     _authProvider = AuthProvider(_authRepository);
     _reportProvider = ReportProvider(_reportRepository);
     _settingsProvider = SettingsProvider(_apiService, _localStorageService);
     _locationProvider = LocationProvider();
+    _favouritePlaceProvider = FavouritePlaceProvider(_favouritePlaceRepository);
     
     // Initialize provider states
     await _settingsProvider.initialize();
@@ -61,10 +67,12 @@ class ServiceLocator {
   // Repository getters
   ReportRepository get reportRepository => _reportRepository;
   AuthRepository get authRepository => _authRepository;
+  FavouritePlaceRepository get favouritePlaceRepository => _favouritePlaceRepository;
   
   // Provider getters
   AuthProvider get authProvider => _authProvider;
   ReportProvider get reportProvider => _reportProvider;
   SettingsProvider get settingsProvider => _settingsProvider;
   LocationProvider get locationProvider => _locationProvider;
+  FavouritePlaceProvider get favouritePlaceProvider => _favouritePlaceProvider;
 }

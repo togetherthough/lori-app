@@ -1,14 +1,20 @@
 
 
 enum ReportType {
+  pothole,
+  street_light_outage,
+  broken_pavement,
+  road_safety_hazard,
   suspicious,
   emergency
 }
 
 enum ReportStatus {
-  pending,
-  inProgress,
-  resolved
+  submitted,
+  in_progress,
+  resolved,
+  rejected,
+  pending // Keep pending as a default/fallback
 }
 
 class Report {
@@ -29,6 +35,7 @@ class Report {
   final String? personInvolved;
   final String? reportTo;
   final DateTime? event_timestamp;
+  final String? userId;
 
   const Report({
     required this.id,
@@ -45,6 +52,7 @@ class Report {
     this.personInvolved,
     this.reportTo,
     this.event_timestamp,
+    this.userId,
   });
 
   // Convert Report to Map for storage
@@ -62,6 +70,7 @@ class Report {
       'person_involved': personInvolved,
       'report_to': reportTo,
       'event_timestamp': event_timestamp?.toIso8601String(),
+      'user_id': userId,
     };
   }
 
@@ -103,6 +112,7 @@ class Report {
       event_timestamp: json['event_timestamp'] != null
           ? DateTime.parse(json['event_timestamp'])
           : null,
+      userId: json['user_id'],
     );
   }
 }

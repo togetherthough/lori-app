@@ -43,8 +43,9 @@ class PreviousReportItem extends StatelessWidget {
             ),
           ),
           const SizedBox(width: 12),
-          Expanded(
+          Flexible(
             child: Column(
+              mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
@@ -54,6 +55,8 @@ class PreviousReportItem extends StatelessWidget {
                     fontWeight: FontWeight.bold,
                     color: AppColors.mainText,
                   ),
+                  overflow: TextOverflow.ellipsis,
+                  maxLines: 2,
                 ),
                 const SizedBox(height: 4),
                 Row(
@@ -64,11 +67,15 @@ class PreviousReportItem extends StatelessWidget {
                       color: AppColors.secondaryText,
                     ),
                     const SizedBox(width: 4),
-                    Text(
-                      location,
-                      style: const TextStyle(
-                        fontSize: 12,
-                        color: AppColors.secondaryText,
+                    Flexible(
+                      child: Text(
+                        location,
+                        style: const TextStyle(
+                          fontSize: 12,
+                          color: AppColors.secondaryText,
+                        ),
+                        overflow: TextOverflow.ellipsis,
+                        maxLines: 1,
                       ),
                     ),
                   ],

@@ -5,6 +5,7 @@ import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:lori/app/presentation/app.dart';
 import 'package:lori/app/presentation/providers/auth_provider.dart';
 import 'package:lori/app/presentation/providers/location_provider.dart';
+import 'package:lori/app/presentation/providers/favourite_place_provider.dart';
 import 'package:lori/app/presentation/providers/report_provider.dart';
 import 'package:lori/app/presentation/providers/settings_provider.dart';
 import 'package:provider/provider.dart';
@@ -75,6 +76,9 @@ Future<void> main() async {
         ),
         ChangeNotifierProvider<LocationProvider>(
           create: (_) => serviceLocator.locationProvider,
+        ),
+        ChangeNotifierProvider<FavouritePlaceProvider>(
+          create: (_) => serviceLocator.favouritePlaceProvider,
         ),
       ],
       child: const LoriApp(),

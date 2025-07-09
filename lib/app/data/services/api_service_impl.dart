@@ -58,7 +58,7 @@ class ApiServiceImpl implements ApiService {
         filingLatitude: 34.0532,
         filingLongitude: -118.2447,
         timestamp: DateTime.now().subtract(const Duration(days: 1)),
-        status: ReportStatus.inProgress,
+        status: ReportStatus.in_progress,
         categories: ['Accident'],
       ),
       Report(
@@ -186,7 +186,7 @@ class ApiServiceImpl implements ApiService {
         filingLatitude: latitude,
         filingLongitude: longitude,
         timestamp: DateTime.now().subtract(const Duration(hours: 1)),
-        status: ReportStatus.inProgress,
+        status: ReportStatus.in_progress,
         categories: ['Medical'],
       ),
     ];
