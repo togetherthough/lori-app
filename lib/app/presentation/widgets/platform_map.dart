@@ -13,6 +13,7 @@ class PlatformMap extends StatelessWidget {
   final Function(Marker)? onMarkerTap;
   final Function(GoogleMapController)? onMapCreated;
   final Function(CameraPosition)? onCameraMove;
+  final bool myLocationEnabled;
 
   const PlatformMap({
     super.key,
@@ -23,6 +24,7 @@ class PlatformMap extends StatelessWidget {
     this.onMarkerTap,
     this.onMapCreated,
     this.onCameraMove,
+    this.myLocationEnabled = false,
   });
 
   // Dark mode map style JSON string
@@ -164,7 +166,7 @@ class PlatformMap extends StatelessWidget {
           zoom: 15.0,
         ),
         markers: _buildGoogleMapMarkers(),
-        myLocationEnabled: true,
+        myLocationEnabled: myLocationEnabled,
         myLocationButtonEnabled: false,
         zoomControlsEnabled: false,
         mapToolbarEnabled: true,

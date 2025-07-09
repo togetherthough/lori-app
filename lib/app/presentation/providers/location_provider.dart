@@ -547,6 +547,10 @@ class LocationProvider with ChangeNotifier {
   /// Moves the camera to the user's current location.
   Future<void> centerOnCurrentLocation() async {
     try {
+      // First, get the most up-to-date location.
+      await getCurrentLocation();
+
+      // Then, animate the camera to that location.
       final controller = await _controllerCompleter.future;
       controller.animateCamera(CameraUpdate.newCameraPosition(
         CameraPosition(

@@ -2,6 +2,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:lori/app/presentation/features/report/emergency_report_screen.dart';
 import 'package:lori/app/presentation/features/report/report_details_screen.dart';
+import 'package:lori/app/presentation/features/account/account_screen.dart';
 import 'package:lori/app/presentation/features/report/suspicious_report_screen.dart';
 import 'package:provider/provider.dart';
 import 'package:lori/app/presentation/core/theme/app_colors.dart';
@@ -21,6 +22,7 @@ class HomeScreen extends StatefulWidget {
 }
 
 class _HomeScreenState extends State<HomeScreen> {
+  final GlobalKey<ScaffoldState> _scaffoldKey = GlobalKey<ScaffoldState>();
   final Completer<GoogleMapController> _mapController = Completer();
 
   // Timer for tracking emergency button press duration
@@ -162,68 +164,50 @@ class _HomeScreenState extends State<HomeScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final authProvider = Provider.of<AuthProvider>(context);
     final locationProvider = Provider.of<LocationProvider>(context);
 
     return Scaffold(
+      key: _scaffoldKey,
       drawer: Drawer(
         child: ListView(
           padding: EdgeInsets.zero,
-          children: [
-            Builder(builder: (context) {
-              final user = Provider.of<AuthProvider>(context, listen: false).user;
-
-              if (user == null) {
-                // Guest user view
-                return const UserAccountsDrawerHeader(
-                  accountName: Text('Guest'),
-                  accountEmail: Text(''),
-                  currentAccountPicture: CircleAvatar(
-                    backgroundColor: Colors.grey,
-                    child: Icon(Icons.person, size: 40, color: Colors.white),
-                  ),
-                );
-              }
-
-              // Authenticated user view
-              final String userName = user.name;
-              final String? avatarUrl = user.profileImageUrl;
-              final String email = user.email;
-
-              return UserAccountsDrawerHeader(
-                accountName: Text(userName),
-                accountEmail: Text(email),
-                currentAccountPicture: CircleAvatar(
-                  backgroundColor: Colors.grey,
-                  backgroundImage: (avatarUrl != null && avatarUrl.isNotEmpty) ? NetworkImage(avatarUrl) : null,
-                  child: (avatarUrl == null || avatarUrl.isEmpty)
-                      ? Text(
-                          (userName.isNotEmpty)
-                              ? userName[0].toUpperCase()
-                              : (email.isNotEmpty) ? email[0].toUpperCase() : 'A',
-                          style: const TextStyle(fontSize: 40.0, color: Colors.white),
-                        )
-                      : null,
+          children: <Widget>[
+            const DrawerHeader(
+              decoration: BoxDecoration(
+                color: AppColors.primary,
+              ),
+              child: Text(
+                'Menu',
+                style: TextStyle(
+                  color: Colors.white,
+                  fontSize: 24,
                 ),
-              );
-            }),
-            ListTile(
-              leading: const Icon(Icons.person_outline),
-              title: const Text('Profile'),
-              onTap: () { /* TODO: Implement Profile Screen Navigation */ },
+              ),
             ),
             ListTile(
-              leading: const Icon(Icons.settings_outlined),
+              leading: const Icon(Icons.settings),
               title: const Text('Settings'),
-              onTap: () { /* TODO: Implement Settings Screen Navigation */ },
+              onTap: () {
+                Navigator.pop(context); // Close the drawer
+                // TODO: Navigate to a dedicated settings screen
+              },
+            ),
+            ListTile(
+              leading: const Icon(Icons.account_circle),
+              title: const Text('Account'),
+              onTap: () {
+                Navigator.pop(context); // Close the drawer
+                Navigator.push(context, MaterialPageRoute(builder: (context) => const AccountScreen()));
+              },
             ),
             const Divider(),
             ListTile(
               leading: const Icon(Icons.logout),
-              title: const Text('Sign Out'),
+              title: const Text('Logout'),
               onTap: () {
+                final authProvider = Provider.of<AuthProvider>(context, listen: false);
+                Navigator.pop(context); // Close the drawer
                 authProvider.signOut();
-                Navigator.of(context).pop(); // Close the drawer
               },
             ),
           ],
@@ -231,98 +215,151 @@ class _HomeScreenState extends State<HomeScreen> {
       ),
       body: Stack(
         children: [
-          // Map view
-          Positioned.fill(
-            child: Consumer2<LocationProvider, ReportProvider>(
-              builder: (context, locationProvider, reportProvider, child) {
-                // Convert reports to the format expected by PlatformMap
-                final List<Map<String, dynamic>> reportMarkers =
-                    reportProvider.visibleReports.map((report) {
-                  return {
-                    'id': report.id,
-                    'title': report.description,
-                    'latitude': report.incidentLatitude,
-                    'longitude': report.incidentLongitude,
-                    'snippet': 'Type: ${report.type.name}',
-                    'type': report.type.name,
-                  };
-                }).toList();
+          Consumer2<LocationProvider, ReportProvider>(
+            builder: (context, locationProvider, reportProvider, child) {
+              final List<Map<String, dynamic>> reportMarkers =
+                  reportProvider.visibleReports.map((report) {
+                return {
+                  'id': report.id,
+                  'title': report.description,
+                  'latitude': report.incidentLatitude,
+                  'longitude': report.incidentLongitude,
+                  'snippet': 'Type: ${report.type.name}',
+                  'type': report.type.name,
+                };
+              }).toList();
 
-                return GestureDetector(
-                  onTap: () {
-                    FocusScope.of(context).unfocus();
+              return GestureDetector(
+                onTap: () {
+                  FocusScope.of(context).unfocus();
+                  final locationProvider = Provider.of<LocationProvider>(context, listen: false);
+                  locationProvider.clearSearch();
+                  _searchController.clear();
+                },
+                child: PlatformMap(
+                  latitude: locationProvider.latitude,
+                  longitude: locationProvider.longitude,
+                  markers: reportMarkers,
+                  myLocationEnabled: true,
+                  onMapCreated: (controller) {
+                    locationProvider.onMapCreated(controller);
+                    if (!_mapController.isCompleted) {
+                      _mapController.complete(controller);
+                    }
+                  },
+                  onCameraMove: _onCameraMove,
+                  onMapTap: (_) {
                     final locationProvider = Provider.of<LocationProvider>(context, listen: false);
                     locationProvider.clearSearch();
                     _searchController.clear();
+                    FocusScope.of(context).unfocus();
                   },
-                  child: PlatformMap(
-                    latitude: locationProvider.latitude,
-                    longitude: locationProvider.longitude,
-                    markers: reportMarkers,
-                    onMapCreated: (controller) {
-                      locationProvider.onMapCreated(controller);
-                      if (!_mapController.isCompleted) {
-                        _mapController.complete(controller);
-                      }
-                    },
-                    onCameraMove: _onCameraMove,
-                    onMapTap: (_) {
-                      final locationProvider = Provider.of<LocationProvider>(context, listen: false);
-                      locationProvider.clearSearch();
-                      _searchController.clear();
-                      FocusScope.of(context).unfocus();
-                    },
-                    onMarkerTap: (marker) {
-                      final reportId = marker.markerId.value;
-                      Navigator.push(
-                        context,
-                        MaterialPageRoute(
-                          builder: (context) => ReportDetailsScreen(reportId: reportId),
-                        ),
-                      );
-                    },
-                  ),
-                );
-              },
-            ),
+                  onMarkerTap: (marker) {
+                    final reportId = marker.markerId.value;
+                    Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                        builder: (context) => ReportDetailsScreen(reportId: reportId),
+                      ),
+                    );
+                  },
+                ),
+              );
+            },
           ),
-
-          // Search bar and suggestions
-          Positioned(
-            top: MediaQuery.of(context).padding.top + 16,
-            left: 16,
-            right: 16,
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
+          Positioned.fill(
+            child: Column(
               children: [
-                Builder(builder: (context) {
-                  return Container(
-                    height: 56,
-                    width: 56,
-                    decoration: BoxDecoration(
-                      color: AppColors.buttonBackground,
-                      shape: BoxShape.circle,
-                      boxShadow: [
-                        BoxShadow(
-                          color: Colors.black.withOpacity(0.1),
-                          blurRadius: 8,
-                          offset: const Offset(0, 2),
-                        ),
-                      ],
-                    ),
-                    child: IconButton(
-                      icon: const Icon(Icons.menu, color: AppColors.secondaryText, size: 30),
-                      onPressed: () {
-                        Scaffold.of(context).openDrawer();
-                      },
-                    ),
-                  );
-                }),
-                const SizedBox(width: 12),
-                Expanded(
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 40, 16, 12),
                   child: Column(
-                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.end,
                     children: [
+                      Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Expanded(
+                            child: Container(
+                              decoration: BoxDecoration(
+                                color: AppColors.buttonBackground,
+                                borderRadius: BorderRadius.circular(24),
+                                boxShadow: [
+                                  BoxShadow(
+                                    color: Colors.black.withOpacity(0.1),
+                                    blurRadius: 8,
+                                    offset: const Offset(0, 2),
+                                  ),
+                                ],
+                              ),
+                              child: Column(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  TextField(
+                                    controller: _searchController,
+                                    decoration: const InputDecoration(
+                                      hintText: 'Search for places...',
+                                      prefixIcon: Icon(Icons.search, color: AppColors.secondaryText),
+                                      border: InputBorder.none,
+                                      contentPadding: EdgeInsets.symmetric(horizontal: 20, vertical: 14),
+                                    ),
+                                    style: const TextStyle(color: AppColors.mainText),
+                                    onChanged: _onSearchChanged,
+                                    onSubmitted: (query) {
+                                      if (locationProvider.predictions.isNotEmpty) {
+                                        _onSearchResultSelected(locationProvider.predictions.first);
+                                      }
+                                    },
+                                    textInputAction: TextInputAction.search,
+                                  ),
+                                  if (locationProvider.predictions.isNotEmpty)
+                                    const Divider(height: 1, color: AppColors.secondaryText),
+                                  if (locationProvider.predictions.isNotEmpty)
+                                    ConstrainedBox(
+                                      constraints: const BoxConstraints(maxHeight: 200),
+                                      child: ListView.builder(
+                                        padding: EdgeInsets.zero,
+                                        shrinkWrap: true,
+                                        itemCount: locationProvider.predictions.length > 3 ? 3 : locationProvider.predictions.length,
+                                        itemBuilder: (context, index) {
+                                          final prediction = locationProvider.predictions[index];
+                                          return ListTile(
+                                            title: Text(prediction.fullText, style: const TextStyle(color: AppColors.mainText)),
+                                            onTap: () {
+                                              _onSearchResultSelected(prediction);
+                                            },
+                                          );
+                                        },
+                                      ),
+                                    ),
+                                ],
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 12),
+                          // Settings button
+                          Container(
+                            decoration: BoxDecoration(
+                              color: AppColors.buttonBackground,
+                              borderRadius: BorderRadius.circular(24),
+                              boxShadow: [
+                                BoxShadow(
+                                  color: Colors.black.withOpacity(0.1),
+                                  blurRadius: 4,
+                                  offset: const Offset(0, 2),
+                                ),
+                              ],
+                            ),
+                            child: IconButton(
+                              icon: const Icon(Icons.menu, color: AppColors.secondaryText, size: 30),
+                              onPressed: () {
+                                _scaffoldKey.currentState?.openDrawer();
+                              },
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 12),
+                      // Locate me button
                       Container(
                         decoration: BoxDecoration(
                           color: AppColors.buttonBackground,
@@ -330,145 +367,39 @@ class _HomeScreenState extends State<HomeScreen> {
                           boxShadow: [
                             BoxShadow(
                               color: Colors.black.withOpacity(0.1),
-                              blurRadius: 8,
+                              blurRadius: 4,
                               offset: const Offset(0, 2),
                             ),
                           ],
                         ),
-                        child: Column(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            TextField(
-                              controller: _searchController,
-                              decoration: const InputDecoration(
-                                hintText: 'Search for places...',
-                                prefixIcon: Icon(Icons.search, color: AppColors.secondaryText),
-                                border: InputBorder.none,
-                                contentPadding: EdgeInsets.symmetric(horizontal: 20, vertical: 14),
-                              ),
-                              style: const TextStyle(color: AppColors.mainText),
-                              onChanged: _onSearchChanged,
-                              onSubmitted: (query) {
-                                if (locationProvider.predictions.isNotEmpty) {
-                                  _onSearchResultSelected(locationProvider.predictions.first);
-                                }
-                              },
-                              textInputAction: TextInputAction.search,
-                            ),
-                            if (locationProvider.predictions.isNotEmpty)
-                              const Divider(height: 1, color: AppColors.secondaryText),
-                            if (locationProvider.predictions.isNotEmpty)
-                              ConstrainedBox(
-                                constraints: const BoxConstraints(maxHeight: 200),
-                                child: ListView.builder(
-                                  padding: EdgeInsets.zero,
-                                  shrinkWrap: true,
-                                  itemCount: locationProvider.predictions.length > 3 ? 3 : locationProvider.predictions.length,
-                                  itemBuilder: (context, index) {
-                                    final prediction = locationProvider.predictions[index];
-                                    return ListTile(
-                                      title: Text(prediction.fullText, style: const TextStyle(color: AppColors.mainText)),
-                                      onTap: () {
-                                        _onSearchResultSelected(prediction);
-                                      },
-                                    );
-                                  },
-                                ),
-                              ),
-                          ],
+                        child: IconButton(
+                          icon: const Icon(Icons.my_location, color: AppColors.secondaryText, size: 30),
+                          onPressed: () {
+                            final locationProvider = Provider.of<LocationProvider>(context, listen: false);
+                            locationProvider.centerOnCurrentLocation();
+                          },
                         ),
                       ),
                     ],
                   ),
                 ),
-                const SizedBox(width: 12),
-                Container(
-                  height: 56,
-                  width: 56,
-                  decoration: BoxDecoration(
-                    color: AppColors.buttonBackground,
-                    shape: BoxShape.circle,
-                    boxShadow: [
-                      BoxShadow(
-                        color: Colors.black.withOpacity(0.1),
-                        blurRadius: 8,
-                        offset: const Offset(0, 2),
-                      ),
-                    ],
-                  ),
-                  child: IconButton(
-                    icon: const Icon(Icons.my_location, color: AppColors.secondaryText, size: 30),
-                    onPressed: () {
-                      final locationProvider = Provider.of<LocationProvider>(context, listen: false);
-                      locationProvider.centerOnCurrentLocation();
-                    },
-                  ),
-                ),
-              ],
-            ),
-          ),
-
-          // Bottom control panel
-          Positioned(
-            left: 16,
-            right: 16,
-            bottom: 24,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                // Button row - reports and emergency
-                Row(
-                  children: [
-                    // Regular Report Button
-                    Expanded(
-                      child: Container(
-                        height: 48,
-                        margin: const EdgeInsets.only(right: 8),
-                        child: ElevatedButton.icon(
-                          onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (context) => const SuspiciousReportScreen())),
-                          icon: const Icon(Icons.report_outlined, color: AppColors.mainText),
-                          label: const Text('Report'),
-                          style: ElevatedButton.styleFrom(
-                            backgroundColor: AppColors.buttonBackground,
-                            foregroundColor: AppColors.mainText,
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(24),
-                            ),
-                          ),
-                        ),
-                      ),
-                    ),
-                    
-                    // Emergency Report Button
-                    Expanded(
-                      child: Container(
-                        height: 48,
-                        margin: const EdgeInsets.only(left: 8),
-                        child: GestureDetector(
-                          onLongPressStart: (_) {
-                            setState(() {
-                              _isEmergencyButtonPressed = true;
-                            });
-                            _emergencyPressTimer = Timer(const Duration(seconds: 3), () {
-                              _callEmergencyServices();
-                            });
-                          },
-                          onLongPressEnd: (_) {
-                            setState(() {
-                              _isEmergencyButtonPressed = false;
-                            });
-                            _emergencyPressTimer?.cancel();
-                          },
+                const Spacer(), // Pushes the bottom buttons down
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
+                  child: Row(
+                    children: [
+                      // Regular Report Button
+                      Expanded(
+                        child: Container(
+                          height: 48,
+                          margin: const EdgeInsets.only(right: 8),
                           child: ElevatedButton.icon(
-                            onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (context) => const EmergencyReportScreen())),
-                            icon: const Icon(Icons.warning_amber_rounded, color: Colors.white),
-                            label: Text(_isEmergencyButtonPressed ? 'Hold for Emergency Call' : 'Emergency'),
+                            onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (context) => const SuspiciousReportScreen())),
+                            icon: const Icon(Icons.report_outlined, color: AppColors.mainText),
+                            label: const Text('Report'),
                             style: ElevatedButton.styleFrom(
-                              backgroundColor: _isEmergencyButtonPressed 
-                                  ? AppColors.emergency.withOpacity(0.8)
-                                  : AppColors.emergency,
-                              foregroundColor: Colors.white,
+                              backgroundColor: AppColors.buttonBackground,
+                              foregroundColor: AppColors.mainText,
                               shape: RoundedRectangleBorder(
                                 borderRadius: BorderRadius.circular(24),
                               ),
@@ -476,8 +407,46 @@ class _HomeScreenState extends State<HomeScreen> {
                           ),
                         ),
                       ),
-                    ),
-                  ],
+                      
+                      // Emergency Report Button
+                      Expanded(
+                        child: Container(
+                          height: 48,
+                          margin: const EdgeInsets.only(left: 8),
+                          child: GestureDetector(
+                            onLongPressStart: (_) {
+                              setState(() {
+                                _isEmergencyButtonPressed = true;
+                              });
+                              _emergencyPressTimer = Timer(const Duration(seconds: 3), () {
+                                _callEmergencyServices();
+                              });
+                            },
+                            onLongPressEnd: (_) {
+                              setState(() {
+                                _isEmergencyButtonPressed = false;
+                              });
+                              _emergencyPressTimer?.cancel();
+                            },
+                            child: ElevatedButton.icon(
+                              onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (context) => const EmergencyReportScreen())),
+                              icon: const Icon(Icons.warning_amber_rounded, color: Colors.white),
+                              label: Text(_isEmergencyButtonPressed ? 'Hold for Emergency Call' : 'Emergency'),
+                              style: ElevatedButton.styleFrom(
+                                backgroundColor: _isEmergencyButtonPressed 
+                                    ? AppColors.emergency.withOpacity(0.8)
+                                    : AppColors.emergency,
+                                foregroundColor: Colors.white,
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(24),
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
               ],
             ),
