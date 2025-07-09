@@ -544,6 +544,37 @@ class LocationProvider with ChangeNotifier {
     await _moveToMockLocation(description);
   }
 
+  /// Fetches place details for a given placeId and returns location and address.
+  Future<Map<String, dynamic>?> getPlaceDetails(String placeId) async {
+    if (_places == null) {
+      _error = 'Places API not initialized.';
+      notifyListeners();
+      return null;
+    }
+
+    try {
+      final response = await _places!.fetchPlace(placeId, fields: [places.PlaceField.Address, places.PlaceField.Location]);
+      
+      if (response.place != null) {
+        final place = response.place!;
+        final location = place.latLng != null ? _convertToMapsLatLng(place.latLng!) : null;
+        final address = place.address;
+
+        if (location != null && address != null) {
+          return {
+            'location': location,
+            'address': address,
+          };
+        }
+      }
+    } catch (e) {
+      _error = 'Failed to fetch place details: ${e.toString()}';
+      notifyListeners();
+    }
+    
+    return null;
+  }
+
   /// Moves the camera to the user's current location.
   Future<void> centerOnCurrentLocation() async {
     try {
