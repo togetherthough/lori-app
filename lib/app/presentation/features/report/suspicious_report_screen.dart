@@ -13,6 +13,7 @@ import 'package:geolocator/geolocator.dart';
 import 'package:lori/app/domain/models/report.dart';
 import 'package:lori/app/presentation/providers/report_provider.dart';
 import 'package:lori/app/presentation/widgets/emergency_type_option.dart';
+import 'package:google_maps_flutter/google_maps_flutter.dart';
 
 class SuspiciousReportScreen extends StatefulWidget {
   const SuspiciousReportScreen({super.key});
@@ -24,14 +25,175 @@ class SuspiciousReportScreen extends StatefulWidget {
 class _SuspiciousReportScreenState extends State<SuspiciousReportScreen> {
   final List<String> _selectedOptions = [];
   final TextEditingController _descriptionController = TextEditingController();
-  final TextEditingController _locationController = TextEditingController();
+  final _searchController = TextEditingController();
+  final _searchFocusNode = FocusNode();
+
+  GoogleMapController? _mapController;
+  LatLng? _selectedLocation;
+  String? _selectedAddress;
+
   DateTime _selectedDateTime = DateTime.now();
   bool _isRightNow = true;
-  final FocusNode _locationFocusNode = FocusNode();
   Timer? _debounceTimer;
   bool _isSubmitting = false;
-  bool _isSelectingLocation = false;
   String _selectedPersonRole = '';
+
+  Future<void> _selectDateTime(BuildContext context) async {
+    final DateTime? pickedDate = await showDatePicker(
+      context: context,
+      initialDate: _selectedDateTime,
+      firstDate: DateTime(2000),
+      lastDate: DateTime.now(),
+
+    );
+
+    if (pickedDate != null) {
+      final TimeOfDay? pickedTime = await showTimePicker(
+        context: context,
+        initialTime: TimeOfDay.fromDateTime(_selectedDateTime),
+
+      );
+
+      if (pickedTime != null) {
+        setState(() {
+          _selectedDateTime = DateTime(
+            pickedDate.year,
+            pickedDate.month,
+            pickedDate.day,
+            pickedTime.hour,
+            pickedTime.minute,
+          );
+        });
+      }
+    }
+  }
+
+  // Dark mode map style JSON string
+  static const String _darkMapStyle = '''[
+    {
+      "elementType": "geometry",
+      "stylers": [{
+        "color": "#242f3e"
+      }]
+    },
+    {
+      "elementType": "labels.text.stroke",
+      "stylers": [{
+        "color": "#242f3e"
+      }]
+    },
+    {
+      "elementType": "labels.text.fill",
+      "stylers": [{
+        "color": "#746855"
+      }]
+    },
+    {
+      "featureType": "administrative.locality",
+      "elementType": "labels.text.fill",
+      "stylers": [{
+        "color": "#d59563"
+      }]
+    },
+    {
+      "featureType": "poi",
+      "elementType": "labels.text.fill",
+      "stylers": [{
+        "color": "#d59563"
+      }]
+    },
+    {
+      "featureType": "poi.park",
+      "elementType": "geometry",
+      "stylers": [{
+        "color": "#263c3f"
+      }]
+    },
+    {
+      "featureType": "poi.park",
+      "elementType": "labels.text.fill",
+      "stylers": [{
+        "color": "#6b9a76"
+      }]
+    },
+    {
+      "featureType": "road",
+      "elementType": "geometry",
+      "stylers": [{
+        "color": "#38414e"
+      }]
+    },
+    {
+      "featureType": "road",
+      "elementType": "geometry.stroke",
+      "stylers": [{
+        "color": "#212a37"
+      }]
+    },
+    {
+      "featureType": "road",
+      "elementType": "labels.text.fill",
+      "stylers": [{
+        "color": "#9ca5b3"
+      }]
+    },
+    {
+      "featureType": "road.highway",
+      "elementType": "geometry",
+      "stylers": [{
+        "color": "#746855"
+      }]
+    },
+    {
+      "featureType": "road.highway",
+      "elementType": "geometry.stroke",
+      "stylers": [{
+        "color": "#1f2835"
+      }]
+    },
+    {
+      "featureType": "road.highway",
+      "elementType": "labels.text.fill",
+      "stylers": [{
+        "color": "#f3d19c"
+      }]
+    },
+    {
+      "featureType": "transit",
+      "elementType": "geometry",
+      "stylers": [{
+        "color": "#2f3948"
+      }]
+    },
+    {
+      "featureType": "transit.station",
+      "elementType": "labels.text.fill",
+      "stylers": [{
+        "color": "#d59563"
+      }]
+    },
+    {
+      "featureType": "water",
+      "elementType": "geometry",
+      "stylers": [{
+        "color": "#17263c"
+      }]
+    },
+    {
+      "featureType": "water",
+      "elementType": "labels.text.fill",
+      "stylers": [{
+        "color": "#515c6d"
+      }]
+    },
+    {
+      "featureType": "water",
+      "elementType": "labels.text.stroke",
+      "stylers": [{
+        "color": "#17263c"
+      }]
+    }
+  ]''';
 
   final Map<String, bool> _selectedOptionsMap = {
     'Suspicious Person': false,
@@ -49,26 +211,15 @@ class _SuspiciousReportScreenState extends State<SuspiciousReportScreen> {
     final locationProvider = Provider.of<LocationProvider>(context, listen: false);
 
     // Set current location as default
-    _locationController.text = 'Near ${locationProvider.latitude.toStringAsFixed(4)}, ${locationProvider.longitude.toStringAsFixed(4)}';
-
-    _locationFocusNode.addListener(() {
-      if (_locationFocusNode.hasFocus) {
-        _locationController.clear();
-      }
-    });
-
-    _locationController.addListener(() {
-      if (!_isSelectingLocation) {
-        _onSearchChanged(_locationController.text);
-      }
-    });
+    _selectedLocation = LatLng(locationProvider.latitude, locationProvider.longitude);
+    _searchController.text = 'Near ${locationProvider.latitude.toStringAsFixed(4)}, ${locationProvider.longitude.toStringAsFixed(4)}';
   }
 
   @override
   void dispose() {
     _descriptionController.dispose();
-    _locationController.dispose();
-    _locationFocusNode.dispose();
+    _searchController.dispose();
+    _searchFocusNode.dispose();
     _debounceTimer?.cancel();
     super.dispose();
   }
@@ -196,6 +347,7 @@ class _SuspiciousReportScreenState extends State<SuspiciousReportScreen> {
                 ],
               ),
             ),
+
             const Divider(color: AppColors.divider),
             Padding(
               padding: const EdgeInsets.all(16.0),
@@ -242,16 +394,17 @@ class _SuspiciousReportScreenState extends State<SuspiciousReportScreen> {
                 ],
               ),
             ),
-            const Divider(color: AppColors.divider),
 
-            // Location & Time section
+
+
+            const Divider(color: AppColors.divider),
             Padding(
               padding: const EdgeInsets.all(16.0),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   const Text(
-                    'Location & Time',
+                    'When did it happen?',
                     style: TextStyle(
                       fontSize: 18,
                       fontWeight: FontWeight.bold,
@@ -259,155 +412,218 @@ class _SuspiciousReportScreenState extends State<SuspiciousReportScreen> {
                     ),
                   ),
                   const SizedBox(height: 16),
-                  
-                  // Incident Location
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      const Text(
+                        'Happened right now',
+                        style: TextStyle(fontSize: 16, color: AppColors.mainText),
+                      ),
+                      Switch(
+                        value: _isRightNow,
+                        onChanged: (value) {
+                          setState(() {
+                            _isRightNow = value;
+                          });
+                        },
+                        activeColor: AppColors.primary,
+                      ),
+                    ],
+                  ),
+                  if (!_isRightNow) ...[
+                    const SizedBox(height: 16),
+                    Row(
+                      children: [
+                        Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              'Date: ${_selectedDateTime.toLocal().toString().split(' ')[0]}',
+                              style: const TextStyle(fontSize: 16, color: AppColors.mainText),
+                            ),
+                            const SizedBox(height: 8),
+                            Text(
+                              'Time: ${TimeOfDay.fromDateTime(_selectedDateTime).format(context)}',
+                              style: const TextStyle(fontSize: 16, color: AppColors.mainText),
+                            ),
+                            const SizedBox(height: 8),
+                            ElevatedButton(
+                              onPressed: () => _selectDateTime(context),
+                              child: const Text('Change Date & Time'),
+                              style: ElevatedButton.styleFrom(
+                                backgroundColor: AppColors.primary,
+                                foregroundColor: Colors.white,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ],
+                    ),
+                  ],
+                ],
+              ),
+            ),
+            const Divider(color: AppColors.divider),
+
+            // Location section
+            Padding(
+              padding: const EdgeInsets.all(16.0),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
                   const Text(
-                    'Incident Location',
+                    'Where did it happen?',
                     style: TextStyle(
-                      fontSize: 14,
-                      color: AppColors.secondaryText,
+                      fontSize: 18,
+                      fontWeight: FontWeight.bold,
+                      color: AppColors.mainText,
                     ),
                   ),
-                  const SizedBox(height: 8),
-                  Consumer<LocationProvider>(
-                    builder: (context, locationProvider, child) {
-                      return Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          TextField(
-                            controller: _locationController,
-                            focusNode: _locationFocusNode,
-                            style: const TextStyle(color: AppColors.secondaryText),
-                            decoration: const InputDecoration(
-                              hintText: 'e.g., 123 Main St, Apt 4A',
-                              prefixIcon: Icon(Icons.location_on_outlined, color: AppColors.secondaryText),
+                  const SizedBox(height: 16),
+                  RawAutocomplete<Map<String, dynamic>>(
+                    textEditingController: _searchController,
+                    focusNode: _searchFocusNode,
+                    displayStringForOption: (option) => option['description'] ?? '',
+                    optionsBuilder: (TextEditingValue textEditingValue) async {
+                      if (textEditingValue.text.isEmpty) {
+                        Provider.of<LocationProvider>(context, listen: false).clearSearch();
+                        return const Iterable<Map<String, dynamic>>.empty();
+                      }
+                      final provider = Provider.of<LocationProvider>(context, listen: false);
+                      await provider.searchPlace(textEditingValue.text);
+                      return provider.searchResults;
+                    },
+                    onSelected: (Map<String, dynamic> selection) async {
+                      final provider = Provider.of<LocationProvider>(context, listen: false);
+                      final placeId = selection['place_id'];
+                      if (placeId == null) return;
+
+                      final details = await provider.getPlaceDetails(placeId);
+                      if (details != null && mounted) {
+                        setState(() {
+                          _selectedLocation = details['location'];
+                          _selectedAddress = details['address'];
+                          _searchController.text = selection['description'] ?? 'Unknown Location';
+                        });
+                        _mapController?.animateCamera(
+                          CameraUpdate.newLatLngZoom(_selectedLocation!, 15),
+                        );
+                      }
+                      _searchFocusNode.unfocus();
+                    },
+                    fieldViewBuilder: (context, controller, focusNode, onFieldSubmitted) {
+                      return TextFormField(
+                        controller: controller,
+                        focusNode: focusNode,
+                        decoration: const InputDecoration(labelText: 'Search for a location'),
+                      );
+                    },
+                    optionsViewBuilder: (context, onSelected, options) {
+                      return Align(
+                        alignment: Alignment.topLeft,
+                        child: Material(
+                          elevation: 4.0,
+                          child: SizedBox(
+                            height: 200.0,
+                            child: ListView.builder(
+                              padding: EdgeInsets.zero,
+                              itemCount: options.length,
+                              itemBuilder: (BuildContext context, int index) {
+                                final option = options.elementAt(index);
+                                return ListTile(
+                                  title: Text(option['description'] ?? ''),
+                                  onTap: () => onSelected(option),
+                                );
+                              },
                             ),
                           ),
-                          if (locationProvider.searchResults.isNotEmpty)
-                            Container(
-                              height: 200,
-                              decoration: BoxDecoration(
-                                color: AppColors.buttonBackground,
-                                borderRadius: BorderRadius.circular(8),
-                              ),
-                              child: ListView.builder(
-                                padding: EdgeInsets.zero,
-                                itemCount: locationProvider.searchResults.length,
-                                itemBuilder: (context, index) {
-                                  final result = locationProvider.searchResults[index];
-                                  return ListTile(
-                                    title: Text(
-                                      result['description'] ?? 'No description',
-                                      style: const TextStyle(color: AppColors.secondaryText),
-                                    ),
-                                    onTap: () {
-                                      _onSearchResultSelected(result);
-                                    },
-                                  );
-                                },
-                              ),
-                            ),
-                        ],
+                        ),
                       );
                     },
                   ),
                   const SizedBox(height: 16),
-                  
-                  // Approximate Time
-                  const Text(
-                    'Approximate Time',
-                    style: TextStyle(
-                      fontSize: 14,
-                      color: AppColors.secondaryText,
+                  SizedBox(
+                    height: 300,
+                    child: Stack(
+                      alignment: Alignment.center,
+                      children: [
+                        GoogleMap(
+                          initialCameraPosition: CameraPosition(
+                            target: _selectedLocation ?? const LatLng(0, 0),
+                            zoom: 15,
+                          ),
+                          onMapCreated: (controller) {
+                            _mapController = controller;
+                            _mapController?.setMapStyle(_darkMapStyle);
+                          },
+                          onCameraMove: (position) {
+                            _selectedLocation = position.target;
+                          },
+                          myLocationButtonEnabled: false,
+                          myLocationEnabled: true,
+                          zoomControlsEnabled: false,
+                        ),
+                        const Icon(Icons.location_pin, color: AppColors.primary, size: 50),
+                        Positioned(
+                          right: 16,
+                          bottom: 80,
+                          child: Column(
+                            children: [
+                              FloatingActionButton(
+                                heroTag: 'zoomIn',
+                                mini: true,
+                                backgroundColor: AppColors.secondary,
+                                onPressed: () {
+                                  _mapController?.animateCamera(CameraUpdate.zoomIn());
+                                },
+                                child: const Icon(Icons.add, color: Colors.white),
+                              ),
+                              const SizedBox(height: 8),
+                              FloatingActionButton(
+                                heroTag: 'zoomOut',
+                                mini: true,
+                                backgroundColor: AppColors.secondary,
+                                onPressed: () {
+                                  _mapController?.animateCamera(CameraUpdate.zoomOut());
+                                },
+                                child: const Icon(Icons.remove, color: Colors.white),
+                              ),
+                            ],
+                          ),
+                        ),
+                        Positioned(
+                          right: 16,
+                          bottom: 16,
+                          child: FloatingActionButton(
+                            heroTag: 'myLocation',
+                            mini: true,
+                            backgroundColor: AppColors.secondary,
+                            onPressed: () async {
+                              final locationProvider = Provider.of<LocationProvider>(context, listen: false);
+                              await locationProvider.getCurrentLocation();
+                              final latLng = LatLng(locationProvider.latitude, locationProvider.longitude);
+                              _mapController?.animateCamera(CameraUpdate.newLatLng(latLng));
+                            },
+                            child: const Icon(Icons.my_location, color: Colors.white),
+                          ),
+                        ),
+                      ],
                     ),
                   ),
-                  const SizedBox(height: 8),
-                  CheckboxListTile(
-                    title: const Text("Right now"),
-                    value: _isRightNow,
-                    onChanged: (bool? value) {
-                      setState(() {
-                        _isRightNow = value!;
-                        if (_isRightNow) {
-                          _selectedDateTime = DateTime.now();
-                        }
-                      });
+                  const SizedBox(height: 16),
+                  ElevatedButton(
+                    onPressed: () async {
+                      if (_selectedLocation == null) return;
+                      final provider = Provider.of<LocationProvider>(context, listen: false);
+                      final address = await provider.getAddressFromLatLng(_selectedLocation!);
+                      if (mounted) {
+                        setState(() {
+                          _selectedAddress = address;
+                          _searchController.text = _selectedAddress ?? 'Unknown Location';
+                        });
+                      }
                     },
-                    controlAffinity: ListTileControlAffinity.leading,
-                    contentPadding: EdgeInsets.zero,
-                  ),
-                  if (!_isRightNow)
-                  Column(
-                    children: [
-                      CalendarDatePicker(
-                        initialDate: _selectedDateTime,
-                        firstDate: DateTime(2020),
-                        lastDate: DateTime.now(),
-                        onDateChanged: (newDate) {
-                          setState(() {
-                            _selectedDateTime = DateTime(
-                              newDate.year,
-                              newDate.month,
-                              newDate.day,
-                              _selectedDateTime.hour,
-                              _selectedDateTime.minute,
-                            );
-                          });
-                        },
-                      ),
-                      const SizedBox(height: 16),
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          const Text('Time: ', style: TextStyle(fontSize: 16)),
-                          SizedBox(
-                            width: 70,
-                            height: 150,
-                            child: CupertinoPicker(
-                              itemExtent: 40,
-                              scrollController: FixedExtentScrollController(initialItem: _selectedDateTime.hour),
-                              onSelectedItemChanged: (int hour) {
-                                setState(() {
-                                  _selectedDateTime = DateTime(
-                                    _selectedDateTime.year,
-                                    _selectedDateTime.month,
-                                    _selectedDateTime.day,
-                                    hour,
-                                    _selectedDateTime.minute,
-                                  );
-                                });
-                              },
-                              children: List<Widget>.generate(24, (int index) {
-                                return Center(child: Text(index.toString().padLeft(2, '0')));
-                              }),
-                            ),
-                          ),
-                          const Text(':', style: TextStyle(fontSize: 24, fontWeight: FontWeight.bold)),
-                          SizedBox(
-                            width: 70,
-                            height: 150,
-                            child: CupertinoPicker(
-                              itemExtent: 40,
-                              scrollController: FixedExtentScrollController(initialItem: _selectedDateTime.minute ~/ 15),
-                              onSelectedItemChanged: (int index) {
-                                setState(() {
-                                  _selectedDateTime = DateTime(
-                                    _selectedDateTime.year,
-                                    _selectedDateTime.month,
-                                    _selectedDateTime.day,
-                                    _selectedDateTime.hour,
-                                    index * 15,
-                                  );
-                                });
-                              },
-                              children: List<Widget>.generate(4, (int index) {
-                                return Center(child: Text((index * 15).toString().padLeft(2, '0')));
-                              }),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ],
+                    child: const Text('Confirm Location'),
                   ),
                 ],
               ),
@@ -435,48 +651,6 @@ class _SuspiciousReportScreenState extends State<SuspiciousReportScreen> {
         ),
       ),
     ));
-  }
-
-  void _onSearchChanged(String query) {
-    if (_debounceTimer?.isActive ?? false) _debounceTimer!.cancel();
-    _debounceTimer = Timer(const Duration(milliseconds: 300), () {
-      if (query.isNotEmpty) {
-        Provider.of<LocationProvider>(context, listen: false).searchPlace(query);
-      } else {
-        Provider.of<LocationProvider>(context, listen: false).clearSearch();
-      }
-    });
-  }
-
-  void _onSearchResultSelected(dynamic prediction) {
-    final provider = Provider.of<LocationProvider>(context, listen: false);
-
-    _isSelectingLocation = true;
-
-    if (prediction is Map<String, dynamic>) {
-      provider.selectSearchResult2(prediction);
-      _locationController.text = prediction['description'] ?? '';
-    } else {
-      try {
-        provider.selectSearchResult(prediction);
-        _locationController.text = prediction.description;
-      } catch (e) {
-        if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(content: Text('Error accessing location details')),
-          );
-        }
-      }
-    }
-
-    provider.clearSearch();
-    FocusScope.of(context).unfocus();
-
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) {
-        _isSelectingLocation = false;
-      }
-    });
   }
 
   void _selectPersonRole(String role) {
@@ -536,9 +710,9 @@ class _SuspiciousReportScreenState extends State<SuspiciousReportScreen> {
         id: const Uuid().v4(),
         type: ReportType.suspicious,
         description: _descriptionController.text.trim(),
-        location: _locationController.text,
-        incidentLatitude: locationProvider.latitude, // The location selected by the user
-        incidentLongitude: locationProvider.longitude, // The location selected by the user
+        location: _selectedAddress ?? _searchController.text,
+        incidentLatitude: _selectedLocation?.latitude ?? locationProvider.latitude,
+        incidentLongitude: _selectedLocation?.longitude ?? locationProvider.longitude,
         filingLatitude: position.latitude, // The actual GPS location of the device
         filingLongitude: position.longitude, // The actual GPS location of the device
         timestamp: DateTime.now(),

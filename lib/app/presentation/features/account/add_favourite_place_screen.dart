@@ -23,7 +23,6 @@ class _AddFavouritePlaceScreenState extends State<AddFavouritePlaceScreen> {
   GoogleMapController? _mapController;
   LatLng? _selectedLocation;
   String? _selectedAddress;
-  bool _isPlaceSelected = false;
 
   // Dark mode map style JSON string
   static const String _darkMapStyle = '''[
@@ -237,7 +236,6 @@ class _AddFavouritePlaceScreenState extends State<AddFavouritePlaceScreen> {
                     final details = await provider.getPlaceDetails(placeId);
                     if (details != null && mounted) {
                       setState(() {
-                        _isPlaceSelected = true;
                         _selectedLocation = details['location'];
                         _selectedAddress = details['address'];
                         _searchController.text = selection['description'] ?? 'Unknown Location';
@@ -294,29 +292,72 @@ class _AddFavouritePlaceScreenState extends State<AddFavouritePlaceScreen> {
                         },
                         onCameraMove: (position) {
                           _selectedLocation = position.target;
-                          if (_isPlaceSelected) {
-                            setState(() {
-                              _isPlaceSelected = false;
-                            });
-                          }
                         },
-                        onCameraIdle: () async {
-                          if (_selectedLocation == null || _isPlaceSelected) return;
-                          final provider = Provider.of<LocationProvider>(context, listen: false);
-                          final address = await provider.getAddressFromLatLng(_selectedLocation!);
-                          if (mounted) {
-                            setState(() {
-                              _selectedAddress = address;
-                              _searchController.text = _selectedAddress ?? 'Unknown Location';
-                            });
-                          }
-                        },
-                        myLocationButtonEnabled: true,
+                        myLocationButtonEnabled: false,
                         myLocationEnabled: true,
+                        zoomControlsEnabled: false,
                       ),
                       const Icon(Icons.location_pin, color: AppColors.primary, size: 50),
+                      Positioned(
+                        right: 16,
+                        bottom: 80,
+                        child: Column(
+                          children: [
+                            FloatingActionButton(
+                              heroTag: 'zoomIn',
+                              mini: true,
+                              backgroundColor: AppColors.secondary,
+                              onPressed: () {
+                                _mapController?.animateCamera(CameraUpdate.zoomIn());
+                              },
+                              child: const Icon(Icons.add, color: Colors.white),
+                            ),
+                            const SizedBox(height: 8),
+                            FloatingActionButton(
+                              heroTag: 'zoomOut',
+                              mini: true,
+                              backgroundColor: AppColors.secondary,
+                              onPressed: () {
+                                _mapController?.animateCamera(CameraUpdate.zoomOut());
+                              },
+                              child: const Icon(Icons.remove, color: Colors.white),
+                            ),
+                          ],
+                        ),
+                      ),
+                      Positioned(
+                        right: 16,
+                        bottom: 16,
+                        child: FloatingActionButton(
+                          heroTag: 'myLocation',
+                          mini: true,
+                          backgroundColor: AppColors.secondary,
+                          onPressed: () async {
+                            final locationProvider = Provider.of<LocationProvider>(context, listen: false);
+                            await locationProvider.getCurrentLocation();
+                            final latLng = LatLng(locationProvider.latitude, locationProvider.longitude);
+                            _mapController?.animateCamera(CameraUpdate.newLatLng(latLng));
+                          },
+                          child: const Icon(Icons.my_location, color: Colors.white),
+                        ),
+                      ),
                     ],
                   ),
+                ),
+                const SizedBox(height: 16),
+                ElevatedButton(
+                  onPressed: () async {
+                    if (_selectedLocation == null) return;
+                    final provider = Provider.of<LocationProvider>(context, listen: false);
+                    final address = await provider.getAddressFromLatLng(_selectedLocation!);
+                    if (mounted) {
+                      setState(() {
+                        _selectedAddress = address;
+                        _searchController.text = _selectedAddress ?? 'Unknown Location';
+                      });
+                    }
+                  },
+                  child: const Text('Confirm Location'),
                 ),
                 const SizedBox(height: 16),
                 ElevatedButton(
