@@ -7,6 +7,7 @@ import 'package:flutter_google_places_sdk/flutter_google_places_sdk.dart' as pla
 import 'package:uuid/uuid.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:permission_handler/permission_handler.dart';
+import 'package:geocoding/geocoding.dart';
 
 /// Provider for handling location data and map state
 class LocationProvider with ChangeNotifier {
@@ -572,6 +573,29 @@ class LocationProvider with ChangeNotifier {
       notifyListeners();
     }
     
+    return null;
+  }
+
+  /// Converts LatLng to a human-readable address.
+  Future<String?> getAddressFromLatLng(LatLng location) async {
+    try {
+      List<Placemark> placemarks = await placemarkFromCoordinates(
+        location.latitude,
+        location.longitude,
+      );
+
+      if (placemarks.isNotEmpty) {
+        final p = placemarks.first;
+        // Construct a readable address string, handling potential nulls
+        return [p.street, p.locality, p.postalCode, p.country]
+            .where((s) => s != null && s.isNotEmpty)
+            .join(', ');
+      }
+    } catch (e) {
+      debugPrint('Error getting address from coordinates: $e');
+      _error = 'Could not determine address for the selected location.';
+      notifyListeners();
+    }
     return null;
   }
 

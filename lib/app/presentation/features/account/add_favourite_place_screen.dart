@@ -17,12 +17,143 @@ class AddFavouritePlaceScreen extends StatefulWidget {
 class _AddFavouritePlaceScreenState extends State<AddFavouritePlaceScreen> {
   final _formKey = GlobalKey<FormState>();
   final _nameController = TextEditingController();
-  // Controller and FocusNode for the Autocomplete field
   final _searchController = TextEditingController();
   final _searchFocusNode = FocusNode();
 
+  GoogleMapController? _mapController;
   LatLng? _selectedLocation;
   String? _selectedAddress;
+  bool _isPlaceSelected = false;
+
+  // Dark mode map style JSON string
+  static const String _darkMapStyle = '''[
+    {
+      "elementType": "geometry",
+      "stylers": [{
+        "color": "#242f3e"
+      }]
+    },
+    {
+      "elementType": "labels.text.stroke",
+      "stylers": [{
+        "color": "#242f3e"
+      }]
+    },
+    {
+      "elementType": "labels.text.fill",
+      "stylers": [{
+        "color": "#746855"
+      }]
+    },
+    {
+      "featureType": "administrative.locality",
+      "elementType": "labels.text.fill",
+      "stylers": [{
+        "color": "#d59563"
+      }]
+    },
+    {
+      "featureType": "poi",
+      "elementType": "labels.text.fill",
+      "stylers": [{
+        "color": "#d59563"
+      }]
+    },
+    {
+      "featureType": "poi.park",
+      "elementType": "geometry",
+      "stylers": [{
+        "color": "#263c3f"
+      }]
+    },
+    {
+      "featureType": "poi.park",
+      "elementType": "labels.text.fill",
+      "stylers": [{
+        "color": "#6b9a76"
+      }]
+    },
+    {
+      "featureType": "road",
+      "elementType": "geometry",
+      "stylers": [{
+        "color": "#38414e"
+      }]
+    },
+    {
+      "featureType": "road",
+      "elementType": "geometry.stroke",
+      "stylers": [{
+        "color": "#212a37"
+      }]
+    },
+    {
+      "featureType": "road",
+      "elementType": "labels.text.fill",
+      "stylers": [{
+        "color": "#9ca5b3"
+      }]
+    },
+    {
+      "featureType": "road.highway",
+      "elementType": "geometry",
+      "stylers": [{
+        "color": "#746855"
+      }]
+    },
+    {
+      "featureType": "road.highway",
+      "elementType": "geometry.stroke",
+      "stylers": [{
+        "color": "#1f2835"
+      }]
+    },
+    {
+      "featureType": "road.highway",
+      "elementType": "labels.text.fill",
+      "stylers": [{
+        "color": "#f3d19c"
+      }]
+    },
+    {
+      "featureType": "transit",
+      "elementType": "geometry",
+      "stylers": [{
+        "color": "#2f3948"
+      }]
+    },
+    {
+      "featureType": "transit.station",
+      "elementType": "labels.text.fill",
+      "stylers": [{
+        "color": "#d59563"
+      }]
+    },
+    {
+      "featureType": "water",
+      "elementType": "geometry",
+      "stylers": [{
+        "color": "#17263c"
+      }]
+    },
+    {
+      "featureType": "water",
+      "elementType": "labels.text.fill",
+      "stylers": [{
+        "color": "#515c6d"
+      }]
+    },
+    {
+      "featureType": "water",
+      "elementType": "labels.text.stroke",
+      "stylers": [{
+        "color": "#17263c"
+      }]
+    }
+  ]''';
+
+  // Default camera position (e.g., center of a country or a default city)
+  static const LatLng _initialCameraPosition = LatLng(37.7749, -122.4194);
 
   @override
   void dispose() {
@@ -66,7 +197,6 @@ class _AddFavouritePlaceScreenState extends State<AddFavouritePlaceScreen> {
       ),
       body: GestureDetector(
         onTap: () {
-          // Dismiss keyboard when tapping outside of the text fields.
           FocusScope.of(context).unfocus();
         },
         child: Padding(
@@ -107,10 +237,14 @@ class _AddFavouritePlaceScreenState extends State<AddFavouritePlaceScreen> {
                     final details = await provider.getPlaceDetails(placeId);
                     if (details != null && mounted) {
                       setState(() {
+                        _isPlaceSelected = true;
                         _selectedLocation = details['location'];
                         _selectedAddress = details['address'];
-                        _searchController.text = _selectedAddress ?? 'Unknown Location';
+                        _searchController.text = selection['description'] ?? 'Unknown Location';
                       });
+                      _mapController?.animateCamera(
+                        CameraUpdate.newLatLngZoom(_selectedLocation!, 15),
+                      );
                     }
                     _searchFocusNode.unfocus();
                   },
@@ -135,9 +269,7 @@ class _AddFavouritePlaceScreenState extends State<AddFavouritePlaceScreen> {
                               final option = options.elementAt(index);
                               return ListTile(
                                 title: Text(option['description'] ?? ''),
-                                onTap: () {
-                                  onSelected(option);
-                                },
+                                onTap: () => onSelected(option),
                               );
                             },
                           ),
@@ -146,12 +278,51 @@ class _AddFavouritePlaceScreenState extends State<AddFavouritePlaceScreen> {
                     );
                   },
                 ),
-                const Spacer(),
+                const SizedBox(height: 16),
+                Expanded(
+                  child: Stack(
+                    alignment: Alignment.center,
+                    children: [
+                      GoogleMap(
+                        initialCameraPosition: const CameraPosition(
+                          target: _initialCameraPosition,
+                          zoom: 12,
+                        ),
+                        onMapCreated: (controller) {
+                          _mapController = controller;
+                          _mapController?.setMapStyle(_darkMapStyle);
+                        },
+                        onCameraMove: (position) {
+                          _selectedLocation = position.target;
+                          if (_isPlaceSelected) {
+                            setState(() {
+                              _isPlaceSelected = false;
+                            });
+                          }
+                        },
+                        onCameraIdle: () async {
+                          if (_selectedLocation == null || _isPlaceSelected) return;
+                          final provider = Provider.of<LocationProvider>(context, listen: false);
+                          final address = await provider.getAddressFromLatLng(_selectedLocation!);
+                          if (mounted) {
+                            setState(() {
+                              _selectedAddress = address;
+                              _searchController.text = _selectedAddress ?? 'Unknown Location';
+                            });
+                          }
+                        },
+                        myLocationButtonEnabled: true,
+                        myLocationEnabled: true,
+                      ),
+                      const Icon(Icons.location_pin, color: AppColors.primary, size: 50),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 16),
                 ElevatedButton(
                   onPressed: _savePlace,
                   child: const Text('Save Place'),
                 ),
-                const SizedBox(height: 16),
               ],
             ),
           ),
