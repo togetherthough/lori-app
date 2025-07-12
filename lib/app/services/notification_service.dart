@@ -1,0 +1,131 @@
+import 'package:firebase_core/firebase_core.dart';
+import 'package:firebase_messaging/firebase_messaging.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_local_notifications/flutter_local_notifications.dart';
+import 'package:go_router/go_router.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
+
+// Must be a top-level function to be used as a background handler
+@pragma('vm:entry-point')
+Future<void> firebaseMessagingBackgroundHandler(RemoteMessage message) async {
+  await Firebase.initializeApp();
+  debugPrint('Handling a background message: ${message.messageId}');
+}
+
+class NotificationService {
+  final FirebaseMessaging _firebaseMessaging = FirebaseMessaging.instance;
+    final GoRouter _router;
+  final FlutterLocalNotificationsPlugin _localNotifications = FlutterLocalNotificationsPlugin();
+
+  static const AndroidNotificationChannel _channel = AndroidNotificationChannel(
+    'high_importance_channel',
+    'High Importance Notifications',
+    description: 'This channel is used for important notifications.',
+    importance: Importance.max,
+  );
+
+  NotificationService(this._router);
+
+    Future<void> initialize() async {
+    // Set the background messaging handler
+    FirebaseMessaging.onBackgroundMessage(firebaseMessagingBackgroundHandler);
+
+    // Initialize local notifications
+    debugPrint('NotificationService: Initializing local notifications...');
+    await _initializeLocalNotifications();
+    debugPrint('NotificationService: Local notifications initialized.');
+
+    // Get the FCM token and save it to Supabase
+    debugPrint('NotificationService: Getting and saving FCM token...');
+    await _getAndSaveToken();
+    debugPrint('NotificationService: FCM token processed.');
+
+    // Handle incoming messages
+    _setupListeners();
+  }
+
+  Future<void> _getAndSaveToken() async {
+    final token = await _firebaseMessaging.getToken();
+    if (token != null) {
+      debugPrint('FCM Token: $token');
+      // Save the token to the user's profile in Supabase
+      try {
+        final userId = Supabase.instance.client.auth.currentUser?.id;
+        if (userId != null) {
+          await Supabase.instance.client
+              .from('profiles')
+              .update({'fcm_token': token})
+              .eq('id', userId);
+        }
+      } catch (e) {
+        debugPrint('Error saving FCM token: $e');
+      }
+    }
+  }
+
+  void _setupListeners() {
+    // Handle messages when the app is in the foreground
+    FirebaseMessaging.onMessage.listen((RemoteMessage message) {
+      debugPrint('Got a message whilst in the foreground!');
+      debugPrint('Message data: ${message.data}');
+
+      if (message.notification != null) {
+        debugPrint('Message also contained a notification: ${message.notification}');
+                final notification = message.notification;
+        final android = message.notification?.android;
+
+        if (notification != null && android != null) {
+          _localNotifications.show(
+            notification.hashCode,
+            notification.title,
+            notification.body,
+            NotificationDetails(
+              android: AndroidNotificationDetails(
+                _channel.id,
+                _channel.name,
+                channelDescription: _channel.description,
+                icon: 'launch_background',
+              ),
+            ),
+          );
+        }
+      }
+    });
+
+    // Handle messages when the app is opened from a notification tap (background/terminated)
+    FirebaseMessaging.onMessageOpenedApp.listen((RemoteMessage message) {
+      debugPrint('A new onMessageOpenedApp event was published!');
+      _handleNotificationNavigation(message.data);
+    });
+  }
+
+    Future<void> _initializeLocalNotifications() async {
+    const AndroidInitializationSettings initializationSettingsAndroid =
+        AndroidInitializationSettings('app_icon');
+
+    const InitializationSettings initializationSettings = InitializationSettings(
+      android: initializationSettingsAndroid,
+    );
+
+    await _localNotifications.initialize(initializationSettings,
+        onDidReceiveNotificationResponse: (response) {
+      if (response.payload != null) {
+        // Handle notification tap
+      }
+    });
+
+    await _localNotifications
+        .resolvePlatformSpecificImplementation<
+            AndroidFlutterLocalNotificationsPlugin>()
+        ?.createNotificationChannel(_channel);
+  }
+
+  void _handleNotificationNavigation(Map<String, dynamic> data) {
+    final reportId = data['reportId'];
+    if (reportId != null) {
+      // Navigate to the report details screen using the provided router.
+      _router.go('/reports/$reportId');
+      debugPrint('Navigating to report: $reportId');
+    }
+  }
+}

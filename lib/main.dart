@@ -7,27 +7,39 @@ import 'package:lori/app/presentation/providers/auth_provider.dart';
 import 'package:lori/app/presentation/providers/location_provider.dart';
 import 'package:lori/app/presentation/providers/favourite_place_provider.dart';
 import 'package:lori/app/presentation/providers/report_provider.dart';
+import 'package:go_router/go_router.dart';
+import 'package:lori/app/presentation/features/auth/auth_gate.dart';
+import 'package:lori/app/presentation/features/home/home_screen.dart';
 import 'package:lori/app/presentation/providers/settings_provider.dart';
 import 'package:provider/provider.dart';
+import 'package:firebase_core/firebase_core.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:supabase_flutter/supabase_flutter.dart' show FlutterAuthClientOptions, EmptyLocalStorage;
 
 Future<void> main() async {
-  WidgetsFlutterBinding.ensureInitialized();
+    WidgetsFlutterBinding.ensureInitialized();
+
+  // Load environment variables
+  await dotenv.load(fileName: '.env');
+
+  // Manually initialize Firebase to resolve conflict with Google Maps
+  await Firebase.initializeApp(
+    options: FirebaseOptions(
+      apiKey: dotenv.env['FIREBASE_API_KEY']!,
+      appId: dotenv.env['FIREBASE_APP_ID']!,
+      messagingSenderId: dotenv.env['FIREBASE_MESSAGING_SENDER_ID']!,
+      projectId: dotenv.env['FIREBASE_PROJECT_ID']!,
+    ),
+  );
 
   // Load environment variables (optional in dev)
-  try {
-    await dotenv.load(fileName: '.env');
-    // Print the API key (first few chars only for security)
-    final apiKey = dotenv.env['PLACES_API_KEY'] ?? 'not found';
-    if (apiKey != 'not found') {
-      final previewLength = apiKey.length > 4 ? 4 : apiKey.length;
-      debugPrint('dotenv: .env loaded successfully. API key starts with: ${apiKey.substring(0, previewLength)}...');
-    } else {
-      debugPrint('dotenv: .env loaded but PLACES_API_KEY not found!');
-    }
-  } catch (e) {
-    // .env may be absent in CI or fresh clone; log and continue.
-    debugPrint('dotenv: .env file not found – continuing without it. Error: $e');
+  // Print the API key (first few chars only for security)
+  final apiKey = dotenv.env['PLACES_API_KEY'] ?? 'not found';
+  if (apiKey != 'not found') {
+    final previewLength = apiKey.length > 4 ? 4 : apiKey.length;
+    debugPrint('dotenv: .env loaded successfully. API key starts with: ${apiKey.substring(0, previewLength)}...');
+  } else {
+    debugPrint('dotenv: .env loaded but PLACES_API_KEY not found!');
   }
 
   // Initialize Supabase
@@ -38,6 +50,10 @@ Future<void> main() async {
     await Supabase.initialize(
       url: supabaseUrl,
       anonKey: supabaseAnonKey,
+      authOptions: const FlutterAuthClientOptions(
+        autoRefreshToken: false,
+        localStorage: EmptyLocalStorage(),
+      ),
     );
     debugPrint('Supabase initialized successfully.');
   } else {
@@ -58,9 +74,37 @@ Future<void> main() async {
     systemNavigationBarIconBrightness: Brightness.light,
   ));
   
-  // Initialize service locator
+    // Initialize service locator and router
+  final router = GoRouter(
+    initialLocation: '/',
+    routes: [
+      GoRoute(
+        path: '/',
+        builder: (context, state) => const AuthGate(),
+      ),
+      GoRoute(
+        path: '/home',
+        builder: (context, state) => const HomeScreen(),
+      ),
+    ],
+    redirect: (context, state) {
+      final session = Supabase.instance.client.auth.currentSession;
+      final isLoggedIn = session != null;
+
+      if (!isLoggedIn && state.matchedLocation != '/') {
+        return '/';
+      }
+
+      if (isLoggedIn && state.matchedLocation == '/') {
+        return '/home';
+      }
+
+      return null;
+    },
+  );
+
   final serviceLocator = ServiceLocator();
-  await serviceLocator.initialize();
+  await serviceLocator.initialize(router);
   
   runApp(
     MultiProvider(
@@ -81,7 +125,7 @@ Future<void> main() async {
           create: (_) => serviceLocator.favouritePlaceProvider,
         ),
       ],
-      child: const LoriApp(),
+            child: LoriApp(router: router),
     ),
   );
 }

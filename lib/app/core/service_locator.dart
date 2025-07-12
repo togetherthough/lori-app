@@ -11,7 +11,9 @@ import 'package:lori/app/presentation/providers/location_provider.dart';
 import 'package:lori/app/data/repositories/favourite_place_repository.dart';
 import 'package:lori/app/presentation/providers/favourite_place_provider.dart';
 import 'package:lori/app/presentation/providers/report_provider.dart';
+import 'package:go_router/go_router.dart';
 import 'package:lori/app/presentation/providers/settings_provider.dart';
+import 'package:lori/app/services/notification_service.dart';
 
 /// Service locator for dependency injection
 class ServiceLocator {
@@ -36,10 +38,11 @@ class ServiceLocator {
   late ReportProvider _reportProvider;
   late SettingsProvider _settingsProvider;
   late LocationProvider _locationProvider;
-  late FavouritePlaceProvider _favouritePlaceProvider;
+    late FavouritePlaceProvider _favouritePlaceProvider;
+  late NotificationService _notificationService;
   
   /// Initialize all dependencies
-  Future<void> initialize() async {
+    Future<void> initialize(GoRouter router) async {
     // Initialize services
     _localStorageService = LocalStorageServiceImpl();
     _apiService = ApiServiceImpl();
@@ -54,7 +57,9 @@ class ServiceLocator {
     _reportProvider = ReportProvider(_reportRepository);
     _settingsProvider = SettingsProvider(_apiService, _localStorageService);
     _locationProvider = LocationProvider();
-    _favouritePlaceProvider = FavouritePlaceProvider(_favouritePlaceRepository);
+        _favouritePlaceProvider = FavouritePlaceProvider(_favouritePlaceRepository);
+    _notificationService = NotificationService(router);
+    await _notificationService.initialize();
     
     // Initialize provider states
     await _settingsProvider.initialize();
@@ -74,5 +79,6 @@ class ServiceLocator {
   ReportProvider get reportProvider => _reportProvider;
   SettingsProvider get settingsProvider => _settingsProvider;
   LocationProvider get locationProvider => _locationProvider;
-  FavouritePlaceProvider get favouritePlaceProvider => _favouritePlaceProvider;
+    FavouritePlaceProvider get favouritePlaceProvider => _favouritePlaceProvider;
+  NotificationService get notificationService => _notificationService;
 }
