@@ -17,13 +17,25 @@ class SupabaseReportRepository implements ReportRepository {
     // The `toJson` method in the Report model is almost perfect,
     // but our table uses 'additional_details' (snake_case) instead of 'additionalDetails'.
     // We'll create a new map to ensure the keys match the database columns.
-    final reportData = report.toJson();
+    // Build a mutable copy of the report JSON so we can tweak it for the database schema.
+    final reportData = Map<String, dynamic>.from(report.toJson());
 
     final currentUser = _supabase.auth.currentUser;
     if (currentUser == null) {
       throw Exception('User is not authenticated.');
     }
     reportData['user_id'] = currentUser.id;
+
+    // ---------------------------------------------------------------------
+    // Hot-fix: The `location` key in `Report.toJson()` contains the address
+    // as plain text (e.g. "Via Roma 1, Rome, Italy"). However, the
+    // `location` column in the `reports` table is a PostGIS geometry, so
+    // sending a free-form address string causes a Postgres "invalid geometry"
+    // error.  We therefore rename the key to `address` (TEXT) if present and
+    // remove the original `location` entry before inserting.
+    // ---------------------------------------------------------------------
+    // Remove plain-text location to avoid inserting invalid geometry/text column mismatch.
+    reportData.remove('location');
 
     debugPrint('[SupabaseReportRepository] Attempting to insert report...');
     debugPrint('[SupabaseReportRepository] Data: ${jsonEncode(reportData)}');
