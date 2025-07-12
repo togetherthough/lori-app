@@ -45,21 +45,21 @@ class NotificationService {
   }
 
   Future<void> _getAndSaveToken() async {
-    final token = await _firebaseMessaging.getToken();
-    if (token != null) {
+    try {
+      final token = await _firebaseMessaging.getToken();
+      if (token == null) return;
+
       debugPrint('FCM Token: $token');
-      // Save the token to the user's profile in Supabase
-      try {
-        final userId = Supabase.instance.client.auth.currentUser?.id;
-        if (userId != null) {
-          await Supabase.instance.client
-              .from('profiles')
-              .update({'fcm_token': token})
-              .eq('id', userId);
-        }
-      } catch (e) {
-        debugPrint('Error saving FCM token: $e');
-      }
+
+      final userId = Supabase.instance.client.auth.currentUser?.id;
+      if (userId == null) return;
+
+      await Supabase.instance.client
+          .from('profiles')
+          .update({'fcm_token': token})
+          .eq('id', userId);
+    } catch (e) {
+      debugPrint('Failed to obtain or save FCM token: $e');
     }
   }
 
@@ -99,9 +99,10 @@ class NotificationService {
     });
   }
 
-    Future<void> _initializeLocalNotifications() async {
+  Future<void> _initializeLocalNotifications() async {
+    // Use the default launcher icon to avoid missing drawable errors
     const AndroidInitializationSettings initializationSettingsAndroid =
-        AndroidInitializationSettings('app_icon');
+        AndroidInitializationSettings('@mipmap/ic_launcher');
 
     const InitializationSettings initializationSettings = InitializationSettings(
       android: initializationSettingsAndroid,
