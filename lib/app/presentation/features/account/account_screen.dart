@@ -10,6 +10,8 @@ import 'package:lori/app/presentation/providers/report_provider.dart';
 import 'package:lori/app/presentation/providers/settings_provider.dart';
 import 'package:lori/app/presentation/widgets/favourite_place_item.dart';
 import 'package:lori/app/presentation/widgets/previous_report_item.dart';
+import 'package:lori/app/presentation/providers/notification_provider.dart';
+import 'package:lori/app/presentation/widgets/notification_item.dart';
 import 'package:lori/app/presentation/widgets/settings_item.dart';
 import 'package:provider/provider.dart';
 
@@ -37,10 +39,12 @@ class _AccountScreenState extends State<AccountScreen> {
       final reportProvider = Provider.of<ReportProvider>(context, listen: false);
       final settingsProvider = Provider.of<SettingsProvider>(context, listen: false);
       final favouritePlaceProvider = Provider.of<FavouritePlaceProvider>(context, listen: false);
+      final notificationProvider = Provider.of<NotificationProvider>(context, listen: false);
       await Future.wait([
         reportProvider.loadUserReports(),
         settingsProvider.loadSettings(),
         favouritePlaceProvider.loadFavouritePlaces(),
+        notificationProvider.loadNotifications(),
       ]);
     } catch (e) {
       if (mounted) {
@@ -233,6 +237,82 @@ class _AccountScreenState extends State<AccountScreen> {
                       ],
                     ),
                   ),
+                ),
+
+                const SliverToBoxAdapter(child: Divider(color: AppColors.divider)),
+
+                // Notifications Section
+                SliverToBoxAdapter(
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(16.0, 16.0, 16.0, 8.0),
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        const Text(
+                          'Recent Notifications',
+                          style: TextStyle(
+                            fontSize: 18,
+                            fontWeight: FontWeight.bold,
+                            color: AppColors.mainText,
+                          ),
+                        ),
+                        Consumer<NotificationProvider>(
+                          builder: (context, provider, child) {
+                            if (provider.notifications.isEmpty) {
+                              return const SizedBox.shrink();
+                            }
+                            return TextButton(
+                              onPressed: () {
+                                provider.clearNotifications();
+                              },
+                              child: const Text('Clear All'),
+                            );
+                          },
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+                Consumer<NotificationProvider>(
+                  builder: (context, notificationProvider, child) {
+                    if (notificationProvider.isLoading) {
+                      return const SliverToBoxAdapter(
+                        child: Center(child: CircularProgressIndicator()),
+                      );
+                    }
+
+                    if (notificationProvider.notifications.isEmpty) {
+                      return const SliverToBoxAdapter(
+                        child: Padding(
+                          padding: EdgeInsets.symmetric(horizontal: 16.0, vertical: 24.0),
+                          child: Center(
+                            child: Text(
+                              'No notifications in the last 24 hours.',
+                              style: TextStyle(color: AppColors.secondaryText, fontSize: 16),
+                            ),
+                          ),
+                        ),
+                      );
+                    }
+
+                    return SliverPadding(
+                      padding: const EdgeInsets.symmetric(horizontal: 16.0),
+                      sliver: SliverList(
+                        delegate: SliverChildBuilderDelegate(
+                          (context, index) {
+                            final notification = notificationProvider.notifications[index];
+                            return NotificationItem(
+                              notification: notification,
+                              onDelete: () {
+                                notificationProvider.deleteNotification(notification.id);
+                              },
+                            );
+                          },
+                          childCount: notificationProvider.notifications.length,
+                        ),
+                      ),
+                    );
+                  },
                 ),
 
                 const SliverToBoxAdapter(child: Divider(color: AppColors.divider)),

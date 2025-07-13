@@ -96,4 +96,35 @@ class AuthRepositoryImpl implements AuthRepository {
   Future<void> signOut() async {
     await _supabaseClient.auth.signOut();
   }
+
+  @override
+  User? getCurrentUser() {
+    final supabaseUser = _supabaseClient.auth.currentUser;
+    if (supabaseUser == null) {
+      return null;
+    }
+    return User(
+      id: supabaseUser.id,
+      email: supabaseUser.email ?? '',
+      name: supabaseUser.userMetadata?['full_name'] ?? '',
+      isVerified: supabaseUser.emailConfirmedAt != null,
+      monitoredAreas: [],
+      notificationSettings: {},
+    );
+  }
+
+  @override
+  Future<void> updateFcmToken(String token) async {
+    final user = getCurrentUser();
+    if (user != null) {
+      try {
+        await _supabaseClient
+            .from('profiles')
+            .update({'fcm_token': token})
+            .eq('id', user.id);
+      } catch (e) {
+        print('Error updating FCM token: $e');
+      }
+    }
+  }
 }

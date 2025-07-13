@@ -7,6 +7,7 @@ import 'package:lori/app/presentation/providers/auth_provider.dart';
 import 'package:lori/app/presentation/providers/location_provider.dart';
 import 'package:lori/app/presentation/providers/favourite_place_provider.dart';
 import 'package:lori/app/presentation/providers/report_provider.dart';
+import 'package:lori/app/presentation/providers/notification_provider.dart';
 import 'package:go_router/go_router.dart';
 import 'package:lori/app/presentation/features/auth/auth_gate.dart';
 import 'package:lori/app/presentation/features/home/home_screen.dart';
@@ -123,6 +124,9 @@ Future<void> main() async {
         ),
         ChangeNotifierProvider<FavouritePlaceProvider>(
           create: (_) => serviceLocator.favouritePlaceProvider,
+        ),
+        ChangeNotifierProvider<NotificationProvider>(
+          create: (_) => serviceLocator.notificationProvider,
         ),
       ],
             child: LoriApp(router: router),

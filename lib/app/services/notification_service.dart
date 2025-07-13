@@ -3,7 +3,8 @@ import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:go_router/go_router.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:lori/app/core/service_locator.dart';
+import 'package:lori/app/domain/models/user_notification.dart';
 
 // Must be a top-level function to be used as a background handler
 @pragma('vm:entry-point')
@@ -51,13 +52,8 @@ class NotificationService {
 
       debugPrint('FCM Token: $token');
 
-      final userId = Supabase.instance.client.auth.currentUser?.id;
-      if (userId == null) return;
-
-      await Supabase.instance.client
-          .from('profiles')
-          .update({'fcm_token': token})
-          .eq('id', userId);
+      // Use the AuthRepository to update the token
+      await ServiceLocator().authRepository.updateFcmToken(token);
     } catch (e) {
       debugPrint('Failed to obtain or save FCM token: $e');
     }
@@ -65,7 +61,7 @@ class NotificationService {
 
   void _setupListeners() {
     // Handle messages when the app is in the foreground
-    FirebaseMessaging.onMessage.listen((RemoteMessage message) {
+    FirebaseMessaging.onMessage.listen((RemoteMessage message) async {
       debugPrint('Got a message whilst in the foreground!');
       debugPrint('Message data: ${message.data}');
 
@@ -75,6 +71,16 @@ class NotificationService {
         final android = message.notification?.android;
 
         if (notification != null && android != null) {
+        // Persist the notification locally
+        final userNotification = UserNotification(
+          id: message.messageId ?? DateTime.now().millisecondsSinceEpoch.toString(),
+          title: notification.title ?? '',
+          body: notification.body ?? '',
+          data: message.data,
+          timestamp: DateTime.now(),
+        );
+        await ServiceLocator().localStorageService.saveNotification(userNotification);
+
           _localNotifications.show(
             notification.hashCode,
             notification.title,

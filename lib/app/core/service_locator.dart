@@ -10,6 +10,7 @@ import 'package:lori/app/presentation/providers/auth_provider.dart';
 import 'package:lori/app/presentation/providers/location_provider.dart';
 import 'package:lori/app/data/repositories/favourite_place_repository.dart';
 import 'package:lori/app/presentation/providers/favourite_place_provider.dart';
+import 'package:lori/app/presentation/providers/notification_provider.dart';
 import 'package:lori/app/presentation/providers/report_provider.dart';
 import 'package:go_router/go_router.dart';
 import 'package:lori/app/presentation/providers/settings_provider.dart';
@@ -38,7 +39,8 @@ class ServiceLocator {
   late ReportProvider _reportProvider;
   late SettingsProvider _settingsProvider;
   late LocationProvider _locationProvider;
-    late FavouritePlaceProvider _favouritePlaceProvider;
+  late FavouritePlaceProvider _favouritePlaceProvider;
+  late NotificationProvider _notificationProvider;
   late NotificationService _notificationService;
   
   /// Initialize all dependencies
@@ -57,7 +59,8 @@ class ServiceLocator {
     _reportProvider = ReportProvider(_reportRepository);
     _settingsProvider = SettingsProvider(_apiService, _localStorageService);
     _locationProvider = LocationProvider();
-        _favouritePlaceProvider = FavouritePlaceProvider(_favouritePlaceRepository);
+    _favouritePlaceProvider = FavouritePlaceProvider(_favouritePlaceRepository);
+    _notificationProvider = NotificationProvider(_localStorageService);
     _notificationService = NotificationService(router);
     await _notificationService.initialize();
     
@@ -81,4 +84,5 @@ class ServiceLocator {
   LocationProvider get locationProvider => _locationProvider;
     FavouritePlaceProvider get favouritePlaceProvider => _favouritePlaceProvider;
   NotificationService get notificationService => _notificationService;
+  NotificationProvider get notificationProvider => _notificationProvider;
 }
