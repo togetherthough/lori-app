@@ -14,6 +14,7 @@ function getDistance(lat1: number, lon1: number, lat2: number, lon2: number): nu
   return R * c;
 }
 
+
 Deno.serve(async (req) => {
   // This is a webhook, so we need to handle the OPTIONS pre-flight request
   if (req.method === 'OPTIONS') {
@@ -23,6 +24,8 @@ Deno.serve(async (req) => {
   try {
     // This log confirms the function has started.
     console.log('send-proximity-notification function invoked.');
+
+    console.log('Function invoked. Attempting to process request.');
 
     const requestBody = await req.json();
 

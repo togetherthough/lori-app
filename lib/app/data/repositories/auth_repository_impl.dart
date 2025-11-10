@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
+import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart' as supabase;
 import 'package:lori/app/domain/models/user.dart';
 import 'package:lori/app/domain/repositories/auth_repository.dart';
@@ -50,8 +51,8 @@ class AuthRepositoryImpl implements AuthRepository {
         notificationSettings: {},
       );
     } catch (e) {
-      print(e);
-      return null;
+      debugPrint('[AuthRepositoryImpl] Error creating user: $e');
+      rethrow;
     }
   }
 
@@ -75,8 +76,8 @@ class AuthRepositoryImpl implements AuthRepository {
         notificationSettings: {},
       );
     } catch (e) {
-      print(e);
-      return null;
+      debugPrint('[AuthRepositoryImpl] Error signing in: $e');
+      rethrow;
     }
   }
 
@@ -88,7 +89,8 @@ class AuthRepositoryImpl implements AuthRepository {
         redirectTo: 'com.togetherthough.lori://auth-callback',
       );
     } catch (e) {
-      print(e);
+      debugPrint('[AuthRepositoryImpl] Error signing in with Google: $e');
+      rethrow;
     }
   }
 
@@ -123,7 +125,7 @@ class AuthRepositoryImpl implements AuthRepository {
             .update({'fcm_token': token})
             .eq('id', user.id);
       } catch (e) {
-        print('Error updating FCM token: $e');
+        debugPrint('[AuthRepositoryImpl] Error updating FCM token: $e');
       }
     }
   }

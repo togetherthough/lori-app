@@ -42,6 +42,24 @@ class SupabaseReportRepository implements ReportRepository {
 
     try {
       await _supabase.from('reports').insert(reportData);
+
+      // After successfully inserting the report, invoke the Edge Function to send notifications.
+      // This is wrapped in its own try-catch so that a notification failure doesn't block the UI.
+      try {
+        final response = await _supabase.functions.invoke(
+          'send-notification-from-app',
+          body: {'report': reportData},
+        );
+        if (response.status != 200) {
+          debugPrint('[SupabaseReportRepository] ERROR: Failed to invoke notification function. Status: ${response.status}, Body: ${response.data}');
+        } else {
+          debugPrint('[SupabaseReportRepository] Successfully invoked notification function.');
+        }
+      } catch (e, stackTrace) {
+        // Log the error but don't rethrow, as the primary goal (saving the report) was successful.
+        debugPrint('[SupabaseReportRepository] ERROR: Exception when invoking notification function: ${e.toString()}');
+        debugPrint(stackTrace.toString());
+      }
       debugPrint('[SupabaseReportRepository] Insert successful!');
 
       // The report was successfully submitted. We can return the original report object

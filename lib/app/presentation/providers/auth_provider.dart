@@ -14,7 +14,13 @@ class AuthProvider with ChangeNotifier {
   late final StreamSubscription<User?> _authStateSubscription;
 
   AuthProvider(this._authRepository) {
+    // Get current user synchronously on initialization
+    _user = _authRepository.getCurrentUser();
+    debugPrint('[AuthProvider] Initialized with user: ${_user?.email ?? "null"}');
+    
+    // Listen for auth state changes
     _authStateSubscription = _authRepository.authStateChanges.listen((user) {
+      debugPrint('[AuthProvider] Auth state changed: ${user?.email ?? "null"}');
       _user = user;
       notifyListeners();
     });

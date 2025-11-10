@@ -1,3 +1,4 @@
+import 'package:flutter/material.dart';
 import 'package:lori/app/data/repositories/auth_repository_impl.dart';
 import 'package:lori/app/data/repositories/supabase_report_repository.dart';
 import 'package:lori/app/domain/repositories/auth_repository.dart';
@@ -15,6 +16,7 @@ import 'package:lori/app/presentation/providers/report_provider.dart';
 import 'package:go_router/go_router.dart';
 import 'package:lori/app/presentation/providers/settings_provider.dart';
 import 'package:lori/app/services/notification_service.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 
 /// Service locator for dependency injection
 class ServiceLocator {
@@ -45,6 +47,17 @@ class ServiceLocator {
   
   /// Initialize all dependencies
     Future<void> initialize(GoRouter router) async {
+    // Validate Supabase initialization
+    try {
+      final client = Supabase.instance.client;
+      if (client.auth.currentSession == null && client.auth.currentUser == null) {
+        debugPrint('[ServiceLocator] Supabase client initialized successfully');
+      }
+    } catch (e) {
+      debugPrint('[ServiceLocator] ERROR: Supabase is not initialized! Make sure SUPABASE_URL and SUPABASE_ANON_KEY are set in .env');
+      throw Exception('Supabase initialization failed. Please check your .env configuration.');
+    }
+    
     // Initialize services
     _localStorageService = LocalStorageServiceImpl();
     _apiService = ApiServiceImpl();
