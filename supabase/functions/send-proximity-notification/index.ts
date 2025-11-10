@@ -101,18 +101,23 @@ Deno.serve(async (req) => {
         console.log(`Report ${newReport.id} is within 1km of place ${place.id} for user ${place.user_id}.`);
 
         // Fetch the user's FCM token
-        const { data: userProfile, error: profileError } = await supabaseAdminClient
+        const { data: userProfiles, error: profileError } = await supabaseAdminClient
           .from('profiles')
           .select('fcm_token')
-          .eq('id', place.user_id)
-          .single();
+          .eq('id', place.user_id);
 
         if (profileError) {
           console.error(`Error fetching profile for user ${place.user_id}:`, profileError);
           continue; // Skip to the next favorite place
         }
 
-        const fcmToken = userProfile?.fcm_token;
+        // Check if user profile exists
+        if (!userProfiles || userProfiles.length === 0) {
+          console.log(`No profile found for user ${place.user_id}. Skipping notification.`);
+          continue;
+        }
+
+        const fcmToken = userProfiles[0]?.fcm_token;
 
         if (fcmToken) {
           console.log(`FCM token found for user ${place.user_id}. Sending notification.`);
