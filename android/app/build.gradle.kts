@@ -69,6 +69,12 @@ dependencies {
     // Import the Firebase BoM
         implementation(platform("com.google.firebase:firebase-bom:33.1.2"))
 
+    // AppCompat for DayNight theme support
+    implementation("androidx.appcompat:appcompat:1.6.1")
+    
+    // WebKit for WebView dark mode support
+    implementation("androidx.webkit:webkit:1.8.0")
+
     // Google Maps SDK
     implementation("com.google.android.gms:play-services-maps:18.2.0")
 

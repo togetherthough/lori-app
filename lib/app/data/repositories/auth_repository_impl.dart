@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart' as supabase;
 import 'package:lori/app/domain/models/user.dart';
 import 'package:lori/app/domain/repositories/auth_repository.dart';
+import 'package:google_sign_in/google_sign_in.dart';
 
 class AuthRepositoryImpl implements AuthRepository {
   final supabase.SupabaseClient _supabaseClient;
@@ -84,10 +85,41 @@ class AuthRepositoryImpl implements AuthRepository {
   @override
   Future<void> signInWithGoogle() async {
     try {
-      await _supabaseClient.auth.signInWithOAuth(
-        supabase.OAuthProvider.google,
-        redirectTo: 'com.togetherthough.lori://auth-callback',
+      // Initialize Google Sign In with Web Client ID for ID token
+      final GoogleSignIn googleSignIn = GoogleSignIn(
+        serverClientId: 'YOUR_GOOGLE_CLIENT_ID.apps.googleusercontent.com',
+        scopes: ['email', 'profile'],
       );
+
+      // Sign out first to force account selection
+      await googleSignIn.signOut();
+
+      // Trigger the native Google Sign-In flow
+      final GoogleSignInAccount? googleUser = await googleSignIn.signIn();
+      
+      if (googleUser == null) {
+        // User cancelled the sign-in
+        debugPrint('[AuthRepositoryImpl] Google Sign-In cancelled by user');
+        return;
+      }
+
+      // Get the Google authentication tokens
+      final GoogleSignInAuthentication googleAuth = await googleUser.authentication;
+      final String? idToken = googleAuth.idToken;
+      final String? accessToken = googleAuth.accessToken;
+
+      if (idToken == null) {
+        throw Exception('Failed to get ID token from Google Sign-In');
+      }
+
+      // Sign in to Supabase using the Google ID token
+      await _supabaseClient.auth.signInWithIdToken(
+        provider: supabase.OAuthProvider.google,
+        idToken: idToken,
+        accessToken: accessToken,
+      );
+
+      debugPrint('[AuthRepositoryImpl] Successfully signed in with Google');
     } catch (e) {
       debugPrint('[AuthRepositoryImpl] Error signing in with Google: $e');
       rethrow;
