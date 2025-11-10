@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:lori/app/core/service_locator.dart';
 import 'package:lori/app/domain/models/user.dart';
 import 'package:lori/app/domain/repositories/auth_repository.dart';
 
@@ -19,9 +20,20 @@ class AuthProvider with ChangeNotifier {
     debugPrint('[AuthProvider] Initialized with user: ${_user?.email ?? "null"}');
     
     // Listen for auth state changes
-    _authStateSubscription = _authRepository.authStateChanges.listen((user) {
+    _authStateSubscription = _authRepository.authStateChanges.listen((user) async {
       debugPrint('[AuthProvider] Auth state changed: ${user?.email ?? "null"}');
       _user = user;
+      
+      // If user just logged in, refresh FCM token
+      if (user != null) {
+        debugPrint('[AuthProvider] User logged in, refreshing FCM token...');
+        try {
+          await ServiceLocator().notificationService.refreshToken();
+        } catch (e) {
+          debugPrint('[AuthProvider] Error refreshing FCM token: $e');
+        }
+      }
+      
       notifyListeners();
     });
   }

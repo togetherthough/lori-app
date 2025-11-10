@@ -59,6 +59,12 @@ class NotificationService {
     }
   }
 
+  /// Public method to retry saving FCM token after user logs in
+  Future<void> refreshToken() async {
+    debugPrint('NotificationService: Refreshing FCM token after login...');
+    await _getAndSaveToken();
+  }
+
   void _setupListeners() {
     // Handle messages when the app is in the foreground
     FirebaseMessaging.onMessage.listen((RemoteMessage message) async {

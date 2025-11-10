@@ -152,13 +152,20 @@ class AuthRepositoryImpl implements AuthRepository {
     final user = getCurrentUser();
     if (user != null) {
       try {
+        debugPrint('[AuthRepositoryImpl] Saving FCM token for user ${user.id}');
         await _supabaseClient
             .from('profiles')
-            .update({'fcm_token': token})
-            .eq('id', user.id);
+            .upsert({
+              'id': user.id,
+              'fcm_token': token,
+            });
+        debugPrint('[AuthRepositoryImpl] FCM token saved successfully');
       } catch (e) {
         debugPrint('[AuthRepositoryImpl] Error updating FCM token: $e');
+        rethrow; // Don't silently fail - let the error bubble up
       }
+    } else {
+      debugPrint('[AuthRepositoryImpl] Cannot save FCM token - no user logged in');
     }
   }
 }
