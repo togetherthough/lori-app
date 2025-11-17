@@ -73,34 +73,36 @@ class NotificationService {
 
       if (message.notification != null) {
         debugPrint('Message also contained a notification: ${message.notification}');
-                final notification = message.notification;
-        final android = message.notification?.android;
+        final notification = message.notification!;
 
-        if (notification != null && android != null) {
         // Persist the notification locally
         final userNotification = UserNotification(
           id: message.messageId ?? DateTime.now().millisecondsSinceEpoch.toString(),
-          title: notification.title ?? '',
-          body: notification.body ?? '',
+          title: notification.title ?? 'New Alert',
+          body: notification.body ?? 'You have a new notification',
           data: message.data,
           timestamp: DateTime.now(),
         );
         await ServiceLocator().localStorageService.saveNotification(userNotification);
 
-          _localNotifications.show(
-            notification.hashCode,
-            notification.title,
-            notification.body,
-            NotificationDetails(
-              android: AndroidNotificationDetails(
-                _channel.id,
-                _channel.name,
-                channelDescription: _channel.description,
-                icon: 'launch_background',
-              ),
+        // Show local notification
+        debugPrint('Showing local notification: ${notification.title}');
+        await _localNotifications.show(
+          notification.hashCode,
+          notification.title ?? 'New Alert',
+          notification.body ?? 'You have a new notification',
+          NotificationDetails(
+            android: AndroidNotificationDetails(
+              _channel.id,
+              _channel.name,
+              channelDescription: _channel.description,
+              icon: 'launch_background',
+              importance: Importance.high,
+              priority: Priority.high,
             ),
-          );
-        }
+          ),
+        );
+        debugPrint('Local notification shown successfully');
       }
     });
 
