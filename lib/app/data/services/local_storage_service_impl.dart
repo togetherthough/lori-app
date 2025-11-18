@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:lori/app/domain/models/report.dart';
 import 'package:lori/app/data/services/local_storage_service.dart';
+import 'package:lori/app/domain/models/user_notification.dart';
 
 /// Implementation of LocalStorageService using SharedPreferences
 /// This is a placeholder implementation that would be integrated with Room in Kotlin
@@ -12,6 +13,7 @@ class LocalStorageServiceImpl implements LocalStorageService {
   static const String _userDataKey = 'user_data';
   static const String _authTokenKey = 'auth_token';
   static const String _appSettingsKey = 'app_settings';
+  static const String _notificationsKey = 'user_notifications';
 
   // Get SharedPreferences instance
   Future<SharedPreferences> _getPrefs() async {
@@ -243,16 +245,60 @@ class LocalStorageServiceImpl implements LocalStorageService {
   @override
   Future<Map<String, dynamic>> getAppSettings() async {
     final prefs = await _getPrefs();
-    final settingsJson = prefs.getString(_appSettingsKey);
-    
-    if (settingsJson == null) {
-      return {};
-    }
-    
+    final jsonStr = prefs.getString(_appSettingsKey);
+    if (jsonStr == null) return {};
     try {
-      return jsonDecode(settingsJson) as Map<String, dynamic>;
+      return jsonDecode(jsonStr) as Map<String, dynamic>;
     } catch (e) {
       return {};
     }
+  }
+
+  // ================= Notification storage =================
+  @override
+  Future<void> saveNotification(UserNotification notification) async {
+    final prefs = await _getPrefs();
+    final existing = await getNotifications();
+    // replace or add
+    final idx = existing.indexWhere((n) => n.id == notification.id);
+    if (idx >= 0) {
+      existing[idx] = notification;
+    } else {
+      existing.insert(0, notification); // newest first
+    }
+    await prefs.setString(
+      _notificationsKey,
+      jsonEncode(existing.map((n) => n.toJson()).toList()),
+    );
+  }
+
+  @override
+  Future<List<UserNotification>> getNotifications() async {
+    final prefs = await _getPrefs();
+    final jsonStr = prefs.getString(_notificationsKey);
+    if (jsonStr == null) return [];
+    try {
+      final List<dynamic> list = jsonDecode(jsonStr);
+      return list.map((e) => UserNotification.fromJson(e)).toList();
+    } catch (e) {
+      return [];
+    }
+  }
+
+  @override
+  Future<void> removeNotification(String id) async {
+    final prefs = await _getPrefs();
+    final existing = await getNotifications();
+    existing.removeWhere((n) => n.id == id);
+    await prefs.setString(
+      _notificationsKey,
+      jsonEncode(existing.map((n) => n.toJson()).toList()),
+    );
+  }
+
+  @override
+  Future<void> clearNotifications() async {
+    final prefs = await _getPrefs();
+    await prefs.remove(_notificationsKey);
   }
 }

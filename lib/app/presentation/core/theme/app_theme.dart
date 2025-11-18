@@ -66,6 +66,26 @@ class AppTheme {
         contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
         hintStyle: const TextStyle(color: AppColors.secondaryText),
       ),
+      datePickerTheme: DatePickerThemeData(
+        backgroundColor: AppColors.cardBackground,
+        headerBackgroundColor: AppColors.background,
+        headerForegroundColor: AppColors.mainText,
+        dayStyle: const TextStyle(color: AppColors.mainText),
+        weekdayStyle: const TextStyle(color: AppColors.secondaryText),
+        yearStyle: const TextStyle(color: AppColors.mainText),
+        todayForegroundColor: MaterialStateProperty.all(AppColors.mainText),
+        todayBorder: const BorderSide(color: AppColors.primary),
+      ),
+      timePickerTheme: TimePickerThemeData(
+        backgroundColor: AppColors.cardBackground,
+        hourMinuteTextColor: AppColors.mainText,
+        hourMinuteColor: AppColors.buttonBackground,
+        dialHandColor: AppColors.primary,
+        dialBackgroundColor: AppColors.buttonBackground,
+        dayPeriodTextColor: AppColors.mainText,
+        dayPeriodColor: AppColors.buttonBackground,
+        helpTextStyle: const TextStyle(color: AppColors.mainText),
+      ),
     );
   }
 }

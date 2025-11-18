@@ -1,28 +1,36 @@
 // Simple file to test imports
 import 'package:flutter/material.dart';
 import 'package:lori/app/presentation/providers/auth_provider.dart';
-import 'package:lori/app/data/services/api_service.dart';
-import 'package:lori/app/data/services/local_storage_service.dart';
+import 'package:lori/app/domain/models/user.dart';
+import 'package:lori/app/domain/repositories/auth_repository.dart';
 
 // Simple dummy implementations that satisfy the type system
 // These are not full implementations, just enough to make the test work
 
-// Dummy ApiService implementation
-class DummyApiService implements ApiService {
+// Dummy AuthRepository implementation
+class DummyAuthRepository implements AuthRepository {
   @override
-  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
-}
+  Stream<User?> get authStateChanges => const Stream.empty();
 
-// Dummy LocalStorageService implementation
-class DummyLocalStorageService implements LocalStorageService {
+  @override
+  Future<User?> createUserWithEmailAndPassword(String email, String password) async => null;
+
+  @override
+  Future<User?> signInWithEmailAndPassword(String email, String password) async => null;
+
+  @override
+  Future<void> signInWithGoogle() async {}
+
+  @override
+  Future<void> signOut() async {}
+  
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 
 void main() {
   // Just a test function to see if imports resolve correctly
-  final apiService = DummyApiService();
-  final storageService = DummyLocalStorageService();
-  final provider = AuthProvider(apiService, storageService);
+  final authRepository = DummyAuthRepository();
+  final provider = AuthProvider(authRepository);
   print('Import test successful: ${provider != null}');
 }

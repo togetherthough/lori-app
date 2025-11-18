@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:lori/app/domain/models/report.dart';
 import 'package:lori/app/domain/repositories/report_repository.dart';
+import 'package:google_maps_flutter/google_maps_flutter.dart';
 
 /// Provider for handling report state
 class ReportProvider with ChangeNotifier {
@@ -10,11 +11,16 @@ class ReportProvider with ChangeNotifier {
   List<Report> _nearbyReports = [];
   bool _isLoading = false;
   String? _error;
+  LatLngBounds? _lastVisibleBounds;
   
   ReportProvider(this._reportRepository);
   
   List<Report> get userReports => _userReports;
   List<Report> get nearbyReports => _nearbyReports;
+  List<Report> _allReports = [];
+  List<Report> get allReports => _allReports;
+  List<Report> _visibleReports = [];
+  List<Report> get visibleReports => _visibleReports;
   bool get isLoading => _isLoading;
   String? get error => _error;
   
@@ -51,28 +57,52 @@ class ReportProvider with ChangeNotifier {
   }
   
   /// Submit a new report
-  Future<Report?> submitReport(Report report) async {
+  Future<void> loadAllReports() async {
     _isLoading = true;
     notifyListeners();
-    
+
+    debugPrint('[ReportProvider] Loading all reports...');
+
+    try {
+      _allReports = await _reportRepository.getAllReports();
+      _error = null;
+      debugPrint('[ReportProvider] Successfully loaded ${_allReports.length} reports.');
+    } catch (e, stackTrace) {
+      _error = 'Failed to load all reports: ${e.toString()}';
+      debugPrint('[ReportProvider] ERROR: $_error');
+      debugPrint(stackTrace.toString());
+    } finally {
+      _isLoading = false;
+      notifyListeners();
+    }
+  }
+
+  Future<Report?> submitReport(Report report) async {
+    _isLoading = true;
+    _error = null; // Reset error at the start
+    notifyListeners();
+
+    debugPrint('[ReportProvider] Attempting to submit report...');
+
     try {
       final submittedReport = await _reportRepository.submitReport(report);
-      
-      // Add to user reports
-      _userReports.add(submittedReport);
-      
-      // Add to nearby reports if relevant
-      if (_nearbyReports.isNotEmpty) {
-        _nearbyReports.add(submittedReport);
+      debugPrint('[ReportProvider] Report submitted to repository successfully.');
+
+      // Refresh all reports to include the new one.
+      await loadAllReports();
+
+      // After loading, update the visible reports if we have the map bounds
+      if (_lastVisibleBounds != null) {
+        updateVisibleReports(_lastVisibleBounds!);
       }
-      
+
       _error = null;
-      notifyListeners();
       return submittedReport;
-    } catch (e) {
+    } catch (e, stackTrace) {
       _error = 'Failed to submit report: ${e.toString()}';
-      notifyListeners();
-      return null;
+      debugPrint('[ReportProvider] ERROR: $_error');
+      debugPrint(stackTrace.toString());
+      rethrow; // Re-throw the exception to be caught by the UI
     } finally {
       _isLoading = false;
       notifyListeners();
@@ -144,15 +174,19 @@ class ReportProvider with ChangeNotifier {
   /// Get a report by ID
   Future<Report?> getReportById(String id) async {
     // First check if report is in local state
-    Report? report = _userReports.firstWhere((r) => r.id == id, orElse: () => 
-      _nearbyReports.firstWhere((r) => r.id == id, orElse: () => null as Report));
-    
-    return report;
+    try {
+      // Search through all loaded reports
+      final report = _allReports.firstWhere((r) => r.id == id);
+      return report;
+    } catch (e) {
+      // Report not found in local list, proceed to fetch from repository
+    }
       
     // If not found locally, fetch from repository
     _isLoading = true;
     notifyListeners();
     
+    Report? report;
     try {
       report = await _reportRepository.getReportById(id);
       _error = null;
@@ -164,5 +198,23 @@ class ReportProvider with ChangeNotifier {
     }
     
     return report;
+  }
+
+  /// Updates the list of reports that are currently visible on the map.
+  void updateVisibleReports(LatLngBounds visibleBounds) {
+    _lastVisibleBounds = visibleBounds; // Cache the latest bounds
+    if (_allReports.isEmpty) {
+      _visibleReports = [];
+      notifyListeners();
+      return;
+    }
+
+    _visibleReports = _allReports.where((report) {
+      final reportPosition = LatLng(report.incidentLatitude, report.incidentLongitude);
+      return visibleBounds.contains(reportPosition);
+    }).toList();
+
+    debugPrint('[ReportProvider] Updated visible reports: ${_visibleReports.length}');
+    notifyListeners();
   }
 }

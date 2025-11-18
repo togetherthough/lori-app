@@ -1,148 +1,18 @@
+import 'package:flutter/foundation.dart';
 import 'package:lori/app/domain/models/report.dart';
-import 'package:lori/app/domain/models/user.dart';
+import 'package:lori/app/domain/models/user.dart' as lori_user;
 import 'package:lori/app/data/services/api_service.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 
 /// Implementation of the ApiService that communicates with the backend
 /// This is a placeholder implementation that would be integrated with Kotlin
 class ApiServiceImpl implements ApiService {
-  // Base URL for API calls
-  final String _baseUrl = 'https://api.loriapp.com/v1';
-  
-  // Auth token for authenticated requests
-  String? _authToken;
-  
-  // Set auth token
-  void setAuthToken(String token) {
-    _authToken = token;
-  }
-  
-  // Get headers for authenticated requests
-  Map<String, String> _getHeaders() {
-    final headers = {
-      'Content-Type': 'application/json',
-    };
-    
-    if (_authToken != null) {
-      headers['Authorization'] = 'Bearer $_authToken';
-    }
-    
-    return headers;
-  }
+  final SupabaseClient _supabaseClient = Supabase.instance.client;
+
+
 
   @override
-  Future<User> signInAnonymously() async {
-    // This would be implemented in Kotlin using Supabase SDK
-    // Placeholder implementation
-    await Future.delayed(const Duration(seconds: 1));
-    
-    // Mock user data
-    return User(
-      id: 'anon_${DateTime.now().millisecondsSinceEpoch}',
-      name: 'Anonymous User',
-      email: '',
-      isVerified: false,
-      monitoredAreas: [],
-      notificationSettings: {
-        'safetyAlerts': true,
-        'securityUpdates': true,
-      },
-    );
-  }
-
-  @override
-  Future<User> signInWithGoogle() async {
-    // This would be implemented in Kotlin using Supabase SDK
-    // Placeholder implementation
-    await Future.delayed(const Duration(seconds: 1));
-    
-    // Mock user data
-    return User(
-      id: 'google_${DateTime.now().millisecondsSinceEpoch}',
-      name: 'Jane Doe',
-      email: 'jane.doe@example.com',
-      isVerified: true,
-      profileImageUrl: 'https://example.com/profile.jpg',
-      monitoredAreas: ['home', 'work'],
-      notificationSettings: {
-        'safetyAlerts': true,
-        'securityUpdates': true,
-      },
-    );
-  }
-
-  @override
-  Future<User> signInWithFacebook() async {
-    // This would be implemented in Kotlin using Supabase SDK
-    // Placeholder implementation
-    await Future.delayed(const Duration(seconds: 1));
-    
-    // Mock user data
-    return User(
-      id: 'fb_${DateTime.now().millisecondsSinceEpoch}',
-      name: 'Jane Doe',
-      email: 'jane.doe@example.com',
-      isVerified: true,
-      profileImageUrl: 'https://example.com/profile.jpg',
-      monitoredAreas: ['home', 'work'],
-      notificationSettings: {
-        'safetyAlerts': true,
-        'securityUpdates': true,
-      },
-    );
-  }
-
-  @override
-  Future<User> linkAccountWithEmail(String email, String password) async {
-    // This would be implemented in Kotlin using Supabase SDK
-    // Placeholder implementation
-    await Future.delayed(const Duration(seconds: 1));
-    
-    // Mock user data
-    return User(
-      id: 'email_${DateTime.now().millisecondsSinceEpoch}',
-      name: 'Jane Doe',
-      email: email,
-      isVerified: false,
-      monitoredAreas: [],
-      notificationSettings: {
-        'safetyAlerts': true,
-        'securityUpdates': true,
-      },
-    );
-  }
-
-  @override
-  Future<bool> signOut() async {
-    // This would be implemented in Kotlin using Supabase SDK
-    // Placeholder implementation
-    await Future.delayed(const Duration(seconds: 1));
-    _authToken = null;
-    return true;
-  }
-
-  @override
-  Future<User> getCurrentUser() async {
-    // This would be implemented in Kotlin using Supabase SDK
-    // Placeholder implementation
-    await Future.delayed(const Duration(seconds: 1));
-    
-    // Mock user data
-    return const User(
-      id: 'user_123',
-      name: 'Jane Doe',
-      email: 'jane.doe@example.com',
-      isVerified: true,
-      profileImageUrl: 'https://example.com/profile.jpg',
-      monitoredAreas: ['home', 'work'],
-      notificationSettings: {
-        'safetyAlerts': true,
-        'securityUpdates': true,
-      },
-    );
-  }
-
-  @override
-  Future<User> updateUserProfile(User user) async {
+  Future<lori_user.User> updateUserProfile(lori_user.User user) async {
     // This would be implemented in Kotlin using Supabase SDK
     // Placeholder implementation
     await Future.delayed(const Duration(seconds: 1));
@@ -168,32 +38,41 @@ class ApiServiceImpl implements ApiService {
       Report(
         id: 'report_1',
         type: ReportType.suspicious,
-        title: 'Suspicious Activity',
-        description: 'Someone loitering around the building',
-        location: 'Elm Street Park',
-        timestamp: DateTime.now().subtract(const Duration(days: 5)),
-        status: ReportStatus.resolved,
+        description: 'A person was seen looking into car windows.',
+        location: '123 Main St, Los Angeles',
+        incidentLatitude: 34.0522,
+        incidentLongitude: -118.2437,
+        filingLatitude: 34.0522,
+        filingLongitude: -118.2437,
+        timestamp: DateTime.now().subtract(const Duration(hours: 2)),
+        status: ReportStatus.pending,
         categories: ['Suspicious Person'],
       ),
       Report(
         id: 'report_2',
         type: ReportType.emergency,
-        title: 'Emergency Call',
-        description: 'Car accident at intersection',
-        location: 'Main Street',
-        timestamp: DateTime.now().subtract(const Duration(days: 10)),
-        status: ReportStatus.resolved,
-        categories: ['Crash'],
+        description: 'An ambulance was called for an elderly person.',
+        location: '456 Oak Ave, Los Angeles',
+        incidentLatitude: 34.0532,
+        incidentLongitude: -118.2447,
+        filingLatitude: 34.0532,
+        filingLongitude: -118.2447,
+        timestamp: DateTime.now().subtract(const Duration(days: 1)),
+        status: ReportStatus.in_progress,
+        categories: ['Accident'],
       ),
       Report(
         id: 'report_3',
         type: ReportType.suspicious,
-        title: 'Public Disturbance',
-        description: 'Loud argument in the park',
-        location: 'Downtown Square',
-        timestamp: DateTime.now().subtract(const Duration(days: 15)),
-        status: ReportStatus.pending,
-        categories: ['Fight'],
+        description: 'A car has been parked with its engine running for over an hour.',
+        location: '789 Pine Ln, Los Angeles',
+        incidentLatitude: 34.0542,
+        incidentLongitude: -118.2457,
+        filingLatitude: 34.0542,
+        filingLongitude: -118.2457,
+        timestamp: DateTime.now().subtract(const Duration(days: 3)),
+        status: ReportStatus.resolved,
+        categories: ['Vandalism'],
       ),
     ];
   }
@@ -207,11 +86,14 @@ class ApiServiceImpl implements ApiService {
     // Mock report data
     if (id == 'report_1') {
       return Report(
-        id: 'report_1',
+        id: id,
         type: ReportType.suspicious,
-        title: 'Suspicious Activity',
-        description: 'Someone loitering around the building',
-        location: 'Elm Street Park',
+        description: 'Details for the report with ID: $id',
+        location: 'Mock Location for ID: $id',
+        incidentLatitude: 34.0552,
+        incidentLongitude: -118.2467,
+        filingLatitude: 34.0552,
+        filingLongitude: -118.2467,
         timestamp: DateTime.now().subtract(const Duration(days: 5)),
         status: ReportStatus.resolved,
         categories: ['Suspicious Person'],
@@ -223,22 +105,25 @@ class ApiServiceImpl implements ApiService {
 
   @override
   Future<Report> submitReport(Report report) async {
-    // This would be implemented in Kotlin using Supabase SDK
-    // Placeholder implementation
-    await Future.delayed(const Duration(seconds: 1));
-    
-    // Return report with a generated ID
-    return Report(
-      id: 'report_${DateTime.now().millisecondsSinceEpoch}',
-      type: report.type,
-      title: report.title,
-      description: report.description,
-      location: report.location,
-      timestamp: report.timestamp,
-      status: ReportStatus.pending,
-      categories: report.categories,
-      additionalDetails: report.additionalDetails,
-    );
+    try {
+      final reportMap = report.toJson();
+      // Ensure the 'id' is not included in the map for insertion,
+      // as the database will generate it.
+      reportMap.remove('id');
+
+      final response = await _supabaseClient
+          .from('reports')
+          .insert(reportMap)
+          .select()
+          .single();
+
+      return Report.fromJson(response);
+    } catch (e) {
+      // Log the error for debugging
+      debugPrint('Error submitting report: $e');
+      // Re-throw the exception to be handled by the caller
+      rethrow;
+    }
   }
 
   @override
@@ -258,6 +143,19 @@ class ApiServiceImpl implements ApiService {
   }
 
   @override
+  Future<List<Report>> getAllReports() async {
+    try {
+      final response = await _supabaseClient.from('reports').select();
+
+      final reports = response.map((json) => Report.fromJson(json)).toList();
+      return reports;
+    } catch (e) {
+      debugPrint('Error fetching all reports: $e');
+      rethrow;
+    }
+  }
+
+  @override
   Future<List<Report>> getNearbyReports(double latitude, double longitude, double radiusInKm) async {
     // This would be implemented in Kotlin using Supabase SDK
     // Placeholder implementation
@@ -268,9 +166,12 @@ class ApiServiceImpl implements ApiService {
       Report(
         id: 'nearby_1',
         type: ReportType.suspicious,
-        title: 'Suspicious Vehicle',
         description: 'Parked car with occupants watching the area',
-        location: 'Near current location',
+        location: 'Nearby Mock Location 1',
+        incidentLatitude: latitude + 0.001,
+        incidentLongitude: longitude + 0.001,
+        filingLatitude: latitude,
+        filingLongitude: longitude,
         timestamp: DateTime.now().subtract(const Duration(hours: 2)),
         status: ReportStatus.pending,
         categories: ['Suspicious Vehicle'],
@@ -278,11 +179,14 @@ class ApiServiceImpl implements ApiService {
       Report(
         id: 'nearby_2',
         type: ReportType.emergency,
-        title: 'Medical Emergency',
         description: 'Person collapsed on sidewalk',
-        location: 'Two blocks north',
+        location: 'Nearby Mock Location 2',
+        incidentLatitude: latitude + 0.002,
+        incidentLongitude: longitude,
+        filingLatitude: latitude,
+        filingLongitude: longitude,
         timestamp: DateTime.now().subtract(const Duration(hours: 1)),
-        status: ReportStatus.inProgress,
+        status: ReportStatus.in_progress,
         categories: ['Medical'],
       ),
     ];

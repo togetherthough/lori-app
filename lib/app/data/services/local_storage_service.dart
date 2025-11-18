@@ -1,4 +1,5 @@
 import 'package:lori/app/domain/models/report.dart';
+import 'package:lori/app/domain/models/user_notification.dart';
 
 /// Service responsible for local data storage and caching
 abstract class LocalStorageService {
@@ -28,6 +29,12 @@ abstract class LocalStorageService {
   Future<String?> getAuthToken();
   Future<void> clearAuthToken();
   
+  /// Notification methods
+  Future<void> saveNotification(UserNotification notification);
+  Future<List<UserNotification>> getNotifications();
+  Future<void> removeNotification(String id);
+  Future<void> clearNotifications();
+
   /// App settings methods
   Future<void> saveAppSettings(Map<String, dynamic> settings);
   Future<Map<String, dynamic>> getAppSettings();
