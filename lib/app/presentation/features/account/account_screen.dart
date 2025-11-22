@@ -3,6 +3,8 @@ import 'package:intl/intl.dart';
 import 'package:lori/app/domain/models/report.dart';
 import 'package:lori/app/presentation/core/theme/app_colors.dart';
 import 'package:lori/app/presentation/features/account/add_favourite_place_screen.dart';
+import 'package:lori/app/presentation/features/account/user_notifications_screen.dart';
+import 'package:lori/app/presentation/features/account/user_reports_screen.dart';
 import 'package:lori/app/presentation/features/auth/auth_gate.dart';
 import 'package:lori/app/presentation/providers/auth_provider.dart';
 import 'package:lori/app/presentation/providers/favourite_place_provider.dart';
@@ -23,6 +25,10 @@ class AccountScreen extends StatefulWidget {
 }
 
 class _AccountScreenState extends State<AccountScreen> {
+  static const double _reportCardApproxHeight = 96.0;
+  static const double _reportListMaxHeight = 280.0;
+  static const double _notificationCardApproxHeight = 120.0;
+  static const double _notificationListMaxHeight = 300.0;
   bool _isLoading = false;
 
   @override
@@ -31,6 +37,28 @@ class _AccountScreenState extends State<AccountScreen> {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _loadUserData();
     });
+  }
+
+  double _reportListHeight(int itemCount) {
+    if (itemCount <= 0) return _reportCardApproxHeight;
+    final estimated = itemCount * _reportCardApproxHeight;
+    return estimated.clamp(_reportCardApproxHeight, _reportListMaxHeight);
+  }
+
+  bool _shouldShowReportScrollbar(int itemCount) {
+    if (itemCount <= 0) return false;
+    return itemCount * _reportCardApproxHeight > _reportListMaxHeight;
+  }
+
+  double _notificationListHeight(int itemCount) {
+    if (itemCount <= 0) return _notificationCardApproxHeight;
+    final estimated = itemCount * _notificationCardApproxHeight;
+    return estimated.clamp(_notificationCardApproxHeight, _notificationListMaxHeight);
+  }
+
+  bool _shouldShowNotificationScrollbar(int itemCount) {
+    if (itemCount <= 0) return false;
+    return itemCount * _notificationCardApproxHeight > _notificationListMaxHeight;
   }
 
   Future<void> _loadUserData() async {
@@ -136,6 +164,7 @@ class _AccountScreenState extends State<AccountScreen> {
     final settingsProvider = Provider.of<SettingsProvider>(context);
     final favouritePlaceProvider = Provider.of<FavouritePlaceProvider>(context);
     final user = authProvider.user;
+    final userReports = reportProvider.userReports;
 
     return Scaffold(
       appBar: AppBar(
@@ -295,20 +324,55 @@ class _AccountScreenState extends State<AccountScreen> {
                       );
                     }
 
-                    return SliverPadding(
-                      padding: const EdgeInsets.symmetric(horizontal: 16.0),
-                      sliver: SliverList(
-                        delegate: SliverChildBuilderDelegate(
-                          (context, index) {
-                            final notification = notificationProvider.notifications[index];
-                            return NotificationItem(
-                              notification: notification,
-                              onDelete: () {
-                                notificationProvider.deleteNotification(notification.id);
-                              },
-                            );
-                          },
-                          childCount: notificationProvider.notifications.length,
+                    final notifications = notificationProvider.notifications;
+
+                    return SliverToBoxAdapter(
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 16.0),
+                        child: Column(
+                          children: [
+                            SizedBox(
+                              height: _notificationListHeight(notifications.length),
+                              child: Scrollbar(
+                                thumbVisibility: _shouldShowNotificationScrollbar(notifications.length),
+                                child: ListView.separated(
+                                  primary: false,
+                                  padding: EdgeInsets.zero,
+                                  physics: const ClampingScrollPhysics(),
+                                  itemBuilder: (context, index) {
+                                    final notification = notifications[index];
+                                    return NotificationItem(
+                                      notification: notification,
+                                      onDelete: () {
+                                        notificationProvider.deleteNotification(notification.id);
+                                      },
+                                    );
+                                  },
+                                  separatorBuilder: (_, __) => const SizedBox(height: 8),
+                                  itemCount: notifications.length,
+                                ),
+                              ),
+                            ),
+                            Padding(
+                              padding: const EdgeInsets.only(top: 8.0, bottom: 16.0),
+                              child: TextButton(
+                                onPressed: () {
+                                  Navigator.of(context).push(
+                                    MaterialPageRoute(
+                                      builder: (context) => const UserNotificationsScreen(),
+                                    ),
+                                  );
+                                },
+                                child: const Text(
+                                  'View all notifications',
+                                  style: TextStyle(
+                                    fontWeight: FontWeight.w600,
+                                    color: AppColors.primary,
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ],
                         ),
                       ),
                     );
@@ -331,40 +395,71 @@ class _AccountScreenState extends State<AccountScreen> {
                     ),
                   ),
                 ),
-                reportProvider.userReports.isEmpty
-                    ? const SliverToBoxAdapter(
-                        child: Padding(
-                          padding: EdgeInsets.all(16.0),
-                          child: Center(
-                            child: Text(
-                              'You have not submitted any reports yet.',
-                              style: TextStyle(color: AppColors.secondaryText),
-                            ),
-                          ),
+                if (userReports.isEmpty)
+                  const SliverToBoxAdapter(
+                    child: Padding(
+                      padding: EdgeInsets.all(16.0),
+                      child: Center(
+                        child: Text(
+                          'You have not submitted any reports yet.',
+                          style: TextStyle(color: AppColors.secondaryText),
                         ),
-                      )
-                    : SliverPadding(
-                        padding: const EdgeInsets.all(16.0),
-                        sliver: SliverList(
-                          delegate: SliverChildBuilderDelegate(
-                            (context, index) {
-                              final report = reportProvider.userReports[index];
-                              return Padding(
-                                padding: const EdgeInsets.only(bottom: 8.0),
-                                child: PreviousReportItem(
-                                  icon: _getReportIcon(report.type),
-                                  title: _formatEnumName(report.type.toString()),
-                                  location: report.location,
-                                  status: _formatEnumName(report.status.toString()),
-                                  statusColor: _getStatusColor(report.status),
-                                  date: DateFormat.yMMMd().format(report.timestamp),
-                                ),
+                      ),
+                    ),
+                  )
+                else ...[
+                  SliverToBoxAdapter(
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 16.0),
+                      child: SizedBox(
+                        height: _reportListHeight(userReports.length),
+                        child: Scrollbar(
+                          thumbVisibility: _shouldShowReportScrollbar(userReports.length),
+                          child: ListView.separated(
+                            padding: EdgeInsets.zero,
+                            physics: const ClampingScrollPhysics(),
+                            itemBuilder: (context, index) {
+                              final report = userReports[index];
+                              return PreviousReportItem(
+                                icon: _getReportIcon(report.type),
+                                title: _formatEnumName(report.type.toString()),
+                                location: report.location,
+                                status: _formatEnumName(report.status.toString()),
+                                statusColor: _getStatusColor(report.status),
+                                date: DateFormat.yMMMd().format(report.timestamp),
                               );
                             },
-                            childCount: reportProvider.userReports.length,
+                            separatorBuilder: (_, __) => const SizedBox(height: 8),
+                            itemCount: userReports.length,
                           ),
                         ),
                       ),
+                    ),
+                  ),
+                  SliverToBoxAdapter(
+                    child: Padding(
+                      padding: const EdgeInsets.only(top: 8.0, bottom: 16.0),
+                      child: Center(
+                        child: TextButton(
+                          onPressed: () {
+                            Navigator.of(context).push(
+                              MaterialPageRoute(
+                                builder: (context) => const UserReportsScreen(),
+                              ),
+                            );
+                          },
+                          child: const Text(
+                            'View all reports',
+                            style: TextStyle(
+                              fontWeight: FontWeight.w600,
+                              color: AppColors.primary,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
 
                 const SliverToBoxAdapter(child: Divider(color: AppColors.divider)),
 
