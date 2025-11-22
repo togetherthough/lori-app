@@ -2,10 +2,10 @@ import 'package:flutter/material.dart';
 
 class AppColors {
   // Main colors from Figma design
-  static const Color background = Color(0xFF3A3A3A);
+  static const Color background = Color(0xFF242f3e);
   static const Color emergency = Color(0xFFCC3333);
   static const Color mainText = Color(0xFFFFFFFF);
-  static const Color buttonBackground = Color(0xFF4D4D4D);
+  static const Color buttonBackground = Color(0xFF35445a);
   static const Color secondaryText = Color(0xFF8C8D8B);
   static const Color buttonBackgroundLight = Color(0x1A8C8D8B); // Real Button color with transparency
   static const Color green = Color(0xFF007D3E);
