@@ -174,7 +174,7 @@ class _HomeScreenState extends State<HomeScreen> {
           children: <Widget>[
             const DrawerHeader(
               decoration: BoxDecoration(
-                color: AppColors.primary,
+                color: AppColors.background,
               ),
               child: Text(
                 'Menu',
