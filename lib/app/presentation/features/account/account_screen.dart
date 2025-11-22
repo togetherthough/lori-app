@@ -3,6 +3,7 @@ import 'package:intl/intl.dart';
 import 'package:lori/app/domain/models/report.dart';
 import 'package:lori/app/presentation/core/theme/app_colors.dart';
 import 'package:lori/app/presentation/features/account/add_favourite_place_screen.dart';
+import 'package:lori/app/presentation/features/account/user_notifications_screen.dart';
 import 'package:lori/app/presentation/features/account/user_reports_screen.dart';
 import 'package:lori/app/presentation/features/auth/auth_gate.dart';
 import 'package:lori/app/presentation/providers/auth_provider.dart';
@@ -26,6 +27,8 @@ class AccountScreen extends StatefulWidget {
 class _AccountScreenState extends State<AccountScreen> {
   static const double _reportCardApproxHeight = 96.0;
   static const double _reportListMaxHeight = 280.0;
+  static const double _notificationCardApproxHeight = 120.0;
+  static const double _notificationListMaxHeight = 300.0;
   bool _isLoading = false;
 
   @override
@@ -45,6 +48,17 @@ class _AccountScreenState extends State<AccountScreen> {
   bool _shouldShowReportScrollbar(int itemCount) {
     if (itemCount <= 0) return false;
     return itemCount * _reportCardApproxHeight > _reportListMaxHeight;
+  }
+
+  double _notificationListHeight(int itemCount) {
+    if (itemCount <= 0) return _notificationCardApproxHeight;
+    final estimated = itemCount * _notificationCardApproxHeight;
+    return estimated.clamp(_notificationCardApproxHeight, _notificationListMaxHeight);
+  }
+
+  bool _shouldShowNotificationScrollbar(int itemCount) {
+    if (itemCount <= 0) return false;
+    return itemCount * _notificationCardApproxHeight > _notificationListMaxHeight;
   }
 
   Future<void> _loadUserData() async {
@@ -310,20 +324,55 @@ class _AccountScreenState extends State<AccountScreen> {
                       );
                     }
 
-                    return SliverPadding(
-                      padding: const EdgeInsets.symmetric(horizontal: 16.0),
-                      sliver: SliverList(
-                        delegate: SliverChildBuilderDelegate(
-                          (context, index) {
-                            final notification = notificationProvider.notifications[index];
-                            return NotificationItem(
-                              notification: notification,
-                              onDelete: () {
-                                notificationProvider.deleteNotification(notification.id);
-                              },
-                            );
-                          },
-                          childCount: notificationProvider.notifications.length,
+                    final notifications = notificationProvider.notifications;
+
+                    return SliverToBoxAdapter(
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 16.0),
+                        child: Column(
+                          children: [
+                            SizedBox(
+                              height: _notificationListHeight(notifications.length),
+                              child: Scrollbar(
+                                thumbVisibility: _shouldShowNotificationScrollbar(notifications.length),
+                                child: ListView.separated(
+                                  primary: false,
+                                  padding: EdgeInsets.zero,
+                                  physics: const ClampingScrollPhysics(),
+                                  itemBuilder: (context, index) {
+                                    final notification = notifications[index];
+                                    return NotificationItem(
+                                      notification: notification,
+                                      onDelete: () {
+                                        notificationProvider.deleteNotification(notification.id);
+                                      },
+                                    );
+                                  },
+                                  separatorBuilder: (_, __) => const SizedBox(height: 8),
+                                  itemCount: notifications.length,
+                                ),
+                              ),
+                            ),
+                            Padding(
+                              padding: const EdgeInsets.only(top: 8.0, bottom: 16.0),
+                              child: TextButton(
+                                onPressed: () {
+                                  Navigator.of(context).push(
+                                    MaterialPageRoute(
+                                      builder: (context) => const UserNotificationsScreen(),
+                                    ),
+                                  );
+                                },
+                                child: const Text(
+                                  'View all notifications',
+                                  style: TextStyle(
+                                    fontWeight: FontWeight.w600,
+                                    color: AppColors.primary,
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ],
                         ),
                       ),
                     );
