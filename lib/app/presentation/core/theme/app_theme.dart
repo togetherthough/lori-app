@@ -86,6 +86,9 @@ class AppTheme {
         dayPeriodColor: AppColors.buttonBackground,
         helpTextStyle: const TextStyle(color: AppColors.mainText),
       ),
+      drawerTheme: const DrawerThemeData(
+        backgroundColor: AppColors.background,
+      ),
     );
   }
 }
