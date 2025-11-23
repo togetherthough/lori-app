@@ -11,7 +11,7 @@ import FirebaseMessaging
     didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]?
   ) -> Bool {
     // Provide your Google Maps API key here.
-        GMSServices.provideAPIKey("YOUR_API_KEY_HERE")
+    GMSServices.provideAPIKey("YOUR_GOOGLE_API_KEY")
 
     FirebaseApp.configure()
 
