@@ -148,8 +148,6 @@ Deno.serve(async (req) => {
           }
 
           try {
-            // Log first 100 chars of service account key for debugging
-            console.log(`Service account key preview: ${serviceAccountKey.substring(0, 100)}...`);
             
             // Parse service account credentials
             const credentials = JSON.parse(serviceAccountKey);
