@@ -1,183 +1,137 @@
-# Supabase CLI
+# Lori
 
-[![Coverage Status](https://coveralls.io/repos/github/supabase/cli/badge.svg?branch=main)](https://coveralls.io/github/supabase/cli?branch=main) [![Bitbucket Pipelines](https://img.shields.io/bitbucket/pipelines/supabase-cli/setup-cli/master?style=flat-square&label=Bitbucket%20Canary)](https://bitbucket.org/supabase-cli/setup-cli/pipelines) [![Gitlab Pipeline Status](https://img.shields.io/gitlab/pipeline-status/sweatybridge%2Fsetup-cli?label=Gitlab%20Canary)
-](https://gitlab.com/sweatybridge/setup-cli/-/pipelines)
+Lori is a Flutter safety-reporting app. People report suspicious activity or emergencies on a map, and anyone who has saved a place nearby gets a push notification.
 
-[Supabase](https://supabase.io) is an open source Firebase alternative. We're building the features of Firebase using enterprise-grade open source tools.
+The backend is Supabase (Postgres + PostGIS, Auth, Edge Functions), with Firebase Cloud Messaging for push notifications and Google Maps for the map and place search.
 
-This repository contains all the functionality for Supabase CLI.
+## Features
 
-- [x] Running Supabase locally
-- [x] Managing database migrations
-- [x] Creating and deploying Supabase Functions
-- [x] Generating types directly from your database schema
-- [x] Making authenticated HTTP requests to [Management API](https://supabase.com/docs/reference/api/introduction)
+- **Sign in** with email and password or with Google (Supabase Auth).
+- **Report suspicious activity**: pick one or more categories (for example *Suspicious Person*, *Being Followed*, *Gunshots*), set when it happened, describe it and mark the location on the map or find it with place search.
+- **Report an emergency**: choose the type, your role (witness, victim, involved) and the agency to alert (police, fire department, city services), with a shortcut to call emergency services.
+- **Map of reports** around you.
+- **Favourite places**: save places you care about and get notified when a report is filed within 50 km of one of them.
+- **Account area**: your past reports, received notifications and settings.
+
+## How it works
+
+```
+Flutter app ── inserts report ──▶ Supabase Postgres (reports)
+     │                                  │ AFTER INSERT trigger (pg_net)
+     │ invokes                          ▼
+     └──────────────▶ Supabase Edge Functions ──▶ FCM HTTP v1 ──▶ devices
+                      (find favourite places within the radius,
+                       look up their owners' FCM tokens)
+```
+
+Each user's FCM token is stored in the `profiles` table when they sign in. When a report is inserted, a database trigger calls the `send-proximity-notification` Edge Function, which measures the distance to every favourite place and sends a notification to the owners of the ones in range.
+
+## Tech stack
+
+| Area | Technology |
+|---|---|
+| App | Flutter / Dart 3, Provider, go_router |
+| Maps | google_maps_flutter, Google Places SDK, geolocator, geocoding |
+| Auth & data | supabase_flutter, google_sign_in |
+| Push | firebase_messaging, flutter_local_notifications |
+| Backend | Supabase Postgres + PostGIS, pg_net, Edge Functions (Deno / TypeScript) |
+
+## Project structure
+
+```
+lib/
+  main.dart                  entry point: loads .env, starts Firebase and Supabase, sets up routing
+  firebase_options.dart      FlutterFire configuration
+  app/
+    core/                    service locator (dependency wiring)
+    data/                    Supabase repositories and services
+    domain/                  models and repository interfaces
+    presentation/            screens (auth, home, report, account), providers, widgets, theme
+    services/                notification_service.dart (FCM + local notifications)
+supabase/
+  migrations/                database schema history
+  functions/
+    send-proximity-notification/   called by the database trigger; sends via FCM HTTP v1
+    send-notification-from-app/    called by the app after a report is submitted
+android/  ios/  web/  ...    platform projects
+```
 
 ## Getting started
 
-### Install the CLI
+### Prerequisites
 
-Available via [NPM](https://www.npmjs.com) as dev dependency. To install:
+- Flutter SDK 3.27 or newer (Dart 3)
+- JDK 17 and Android Studio with the Android SDK (NDK 27.0.12077973)
+- Node.js, for the Supabase CLI (`npx supabase`)
+- A Supabase project, a Firebase project and a Google Cloud API key with the Maps SDKs and Places API enabled
 
-```bash
-npm i supabase --save-dev
-```
-
-To install the beta release channel:
-
-```bash
-npm i supabase@beta --save-dev
-```
-
-When installing with yarn 4, you need to disable experimental fetch with the following nodejs config.
-
-```
-NODE_OPTIONS=--no-experimental-fetch yarn add supabase
-```
-
-> **Note**
-For Bun versions below v1.0.17, you must add `supabase` as a [trusted dependency](https://bun.sh/guides/install/trusted) before running `bun add -D supabase`.
-
-<details>
-  <summary><b>macOS</b></summary>
-
-  Available via [Homebrew](https://brew.sh). To install:
-
-  ```sh
-  brew install supabase/tap/supabase
-  ```
-
-  To install the beta release channel:
-  
-  ```sh
-  brew install supabase/tap/supabase-beta
-  brew link --overwrite supabase-beta
-  ```
-  
-  To upgrade:
-
-  ```sh
-  brew upgrade supabase
-  ```
-</details>
-
-<details>
-  <summary><b>Windows</b></summary>
-
-  Available via [Scoop](https://scoop.sh). To install:
-
-  ```powershell
-  scoop bucket add supabase https://github.com/supabase/scoop-bucket.git
-  scoop install supabase
-  ```
-
-  To upgrade:
-
-  ```powershell
-  scoop update supabase
-  ```
-</details>
-
-<details>
-  <summary><b>Linux</b></summary>
-
-  Available via [Homebrew](https://brew.sh) and Linux packages.
-
-  #### via Homebrew
-
-  To install:
-
-  ```sh
-  brew install supabase/tap/supabase
-  ```
-
-  To upgrade:
-
-  ```sh
-  brew upgrade supabase
-  ```
-
-  #### via Linux packages
-
-  Linux packages are provided in [Releases](https://github.com/supabase/cli/releases). To install, download the `.apk`/`.deb`/`.rpm`/`.pkg.tar.zst` file depending on your package manager and run the respective commands.
-
-  ```sh
-  sudo apk add --allow-untrusted <...>.apk
-  ```
-
-  ```sh
-  sudo dpkg -i <...>.deb
-  ```
-
-  ```sh
-  sudo rpm -i <...>.rpm
-  ```
-
-  ```sh
-  sudo pacman -U <...>.pkg.tar.zst
-  ```
-</details>
-
-<details>
-  <summary><b>Other Platforms</b></summary>
-
-  You can also install the CLI via [go modules](https://go.dev/ref/mod#go-install) without the help of package managers.
-
-  ```sh
-  go install github.com/supabase/cli@latest
-  ```
-
-  Add a symlink to the binary in `$PATH` for easier access:
-
-  ```sh
-  ln -s "$(go env GOPATH)/bin/cli" /usr/bin/supabase
-  ```
-
-  This works on other non-standard Linux distros.
-</details>
-
-<details>
-  <summary><b>Community Maintained Packages</b></summary>
-
-  Available via [pkgx](https://pkgx.sh/). Package script [here](https://github.com/pkgxdev/pantry/blob/main/projects/supabase.com/cli/package.yml).
-  To install in your working directory:
-
-  ```bash
-  pkgx install supabase
-  ```
-
-  Available via [Nixpkgs](https://nixos.org/). Package script [here](https://github.com/NixOS/nixpkgs/blob/master/pkgs/development/tools/supabase-cli/default.nix).
-</details>
-
-### Run the CLI
+### 1. Install dependencies
 
 ```bash
-supabase bootstrap
+git clone <this-repo-url> lori
+cd lori
+flutter pub get
+npm install
 ```
 
-Or using npx:
+### 2. Create your `.env`
+
+Copy `.env.example` to `.env` and fill it in:
+
+| Variable | Where to find it |
+|---|---|
+| `SUPABASE_URL` | Supabase dashboard → Project Settings → API |
+| `SUPABASE_ANON_KEY` | Same page: the **anon / publishable** key |
+| `FIREBASE_API_KEY`, `FIREBASE_APP_ID`, `FIREBASE_MESSAGING_SENDER_ID`, `FIREBASE_PROJECT_ID` | Firebase console → Project settings → Your apps (Android app) |
+| `PLACES_API_KEY` | Google Cloud console → APIs & Services → Credentials |
+
+> `.env` is bundled into the app as an asset, so anyone can extract it from the APK. Only put client-side keys in it, **never** the Supabase secret / service-role key.
+
+### 3. Firebase and Google Maps
+
+- Download `google-services.json` from the Firebase console into `android/app/` (it is gitignored).
+- To use your own Firebase project instead of the original one, run `flutterfire configure` to regenerate `lib/firebase_options.dart` and `ios/Runner/GoogleService-Info.plist`.
+- Put your Maps key in `android/app/src/main/res/values/maps_api.xml` (Android) and `ios/Runner/AppDelegate.swift` (iOS).
+- For Google sign-in on Android, add your debug SHA-1 (`cd android && ./gradlew signingReport`) to the Android app in the Firebase console.
+
+### 4. Supabase backend
 
 ```bash
-npx supabase bootstrap
+npx supabase login
+npx supabase link --project-ref <your-project-ref>
+npx supabase db push
+
+# Edge Function secrets
+npx supabase secrets set FIREBASE_PROJECT_ID="<firebase-project-id>"
+npx supabase secrets set FIREBASE_SERVICE_ACCOUNT_KEY_BASE64="<base64 of the service-account JSON>"
+
+npx supabase functions deploy send-proximity-notification --no-verify-jwt
+npx supabase functions deploy send-notification-from-app
 ```
 
-The bootstrap command will guide you through the process of setting up a Supabase project using one of the [starter](https://github.com/supabase-community/supabase-samples/blob/main/samples.json) templates.
+Notes:
 
-## Docs
+- The `reports` and `favourite_places` tables were originally created in the Supabase dashboard, so the migrations expect them to exist. For a fresh project, copy the schema from an existing one with `npx supabase db dump`.
+- The notification trigger has the Edge Function URL hardcoded (migration `20250713120933`). Point it at your own project ref.
+- `send-notification-from-app` relies on the legacy FCM server-key API, which Google has retired. Notifications are delivered by `send-proximity-notification`, which uses FCM HTTP v1.
 
-Command & config reference can be found [here](https://supabase.com/docs/reference/cli/about).
+### 5. Run
 
-## Breaking changes
-
-We follow semantic versioning for changes that directly impact CLI commands, flags, and configurations.
-
-However, due to dependencies on other service images, we cannot guarantee that schema migrations, seed.sql, and generated types will always work for the same CLI major version. If you need such guarantees, we encourage you to pin a specific version of CLI in package.json.
-
-## Developing
-
-To run from source:
-
-```sh
-# Go >= 1.22
-go run . help
+```bash
+flutter run
 ```
+
+On an Android emulator, use an **x86_64** system image. If the build tries to target 32-bit x86, run with `--target-platform=android-x64`.
+
+## Security
+
+- The Firebase config, Google Maps keys and the Supabase anon key ship inside the app and are public by design. They're protected by Row Level Security, Firebase rules and API-key restrictions (limit the Maps keys to this app's package name / bundle ID and to the Maps SDKs).
+- Keep the Supabase secret key out of the code: set it with `npx supabase secrets set` and read it inside Edge Functions only.
+
+## Platform support
+
+Android is the primary target. iOS is configured with Firebase and Google Maps. Web, Windows, Linux and macOS builds aren't set up for Firebase.
+
+## License
+
+No license has been chosen yet, so all rights are reserved by default. Add a `LICENSE` file to open-source the project.
