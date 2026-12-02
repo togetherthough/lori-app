@@ -85,6 +85,7 @@ Copy `.env.example` to `.env` and fill it in:
 | `SUPABASE_ANON_KEY` | Same page: the **anon / publishable** key |
 | `FIREBASE_API_KEY`, `FIREBASE_APP_ID`, `FIREBASE_MESSAGING_SENDER_ID`, `FIREBASE_PROJECT_ID` | Firebase console → Project settings → Your apps (Android app) |
 | `PLACES_API_KEY` | Google Cloud console → APIs & Services → Credentials |
+| `GOOGLE_WEB_CLIENT_ID` | Google Cloud console → APIs & Services → Credentials (the "Web client" OAuth ID) |
 
 > `.env` is bundled into the app as an asset, so anyone can extract it from the APK. Only put client-side keys in it, **never** the Supabase secret / service-role key.
 
@@ -92,7 +93,7 @@ Copy `.env.example` to `.env` and fill it in:
 
 - Download `google-services.json` from the Firebase console into `android/app/` (it is gitignored).
 - Run `flutterfire configure` to generate `lib/firebase_options.dart` and `ios/Runner/GoogleService-Info.plist` for your Firebase project (both are gitignored).
-- Put your Maps keys in gitignored local files: `MAPS_API_KEY=...` in `android/local.properties` (Android) and `MAPS_API_KEY = ...` in `ios/Flutter/Secrets.xcconfig` (iOS).
+- Put your Maps keys in gitignored local files: `MAPS_API_KEY=...` in `android/local.properties` (Android) and `MAPS_API_KEY = ...` in `ios/Flutter/Secrets.xcconfig` (iOS). The same iOS file also needs `GOOGLE_REVERSED_CLIENT_ID = ...` (the `REVERSED_CLIENT_ID` from `GoogleService-Info.plist`) for Google sign-in.
 - For Google sign-in on Android, add your debug SHA-1 (`cd android && ./gradlew signingReport`) to the Android app in the Firebase console.
 
 ### 4. Supabase backend

@@ -63,8 +63,8 @@
 			<string>Editor</string>
 			<key>CFBundleURLSchemes</key>
 			<array>
-				<!-- TODO: Replace this with your REVERSED_CLIENT_ID from GoogleService-Info.plist -->
-				<string>com.googleusercontent.apps.YOUR_GOOGLE_CLIENT_ID</string>
+				<!-- REVERSED_CLIENT_ID from GoogleService-Info.plist, set in ios/Flutter/Secrets.xcconfig -->
+				<string>$(GOOGLE_REVERSED_CLIENT_ID)</string>
 				<string>com.togetherthough.lori</string>
 			</array>
 		</dict>

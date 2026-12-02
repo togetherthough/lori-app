@@ -33,6 +33,7 @@ Copy `.env.example` to `.env`. The app reads:
 | `SUPABASE_URL`, `SUPABASE_ANON_KEY` | Supabase client (`lib/main.dart`) |
 | `FIREBASE_API_KEY`, `FIREBASE_APP_ID`, `FIREBASE_MESSAGING_SENDER_ID`, `FIREBASE_PROJECT_ID` | Firebase initialisation on Android |
 | `PLACES_API_KEY` | Place search (`location_provider.dart`) |
+| `GOOGLE_WEB_CLIENT_ID` | Google sign-in (`auth_repository_impl.dart`) |
 
 `.env` is listed as a Flutter asset, so it ends up inside the built app. Keep server secrets out of it.
 

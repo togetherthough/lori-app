@@ -6,6 +6,7 @@ import 'package:supabase_flutter/supabase_flutter.dart' as supabase;
 import 'package:lori/app/domain/models/user.dart';
 import 'package:lori/app/domain/repositories/auth_repository.dart';
 import 'package:google_sign_in/google_sign_in.dart';
+import 'package:flutter_dotenv/flutter_dotenv.dart';
 
 class AuthRepositoryImpl implements AuthRepository {
   final supabase.SupabaseClient _supabaseClient;
@@ -87,7 +88,7 @@ class AuthRepositoryImpl implements AuthRepository {
     try {
       // Initialize Google Sign In with Web Client ID for ID token
       final GoogleSignIn googleSignIn = GoogleSignIn(
-        serverClientId: 'YOUR_GOOGLE_CLIENT_ID.apps.googleusercontent.com',
+        serverClientId: dotenv.env['GOOGLE_WEB_CLIENT_ID'],
         scopes: ['email', 'profile'],
       );
 
