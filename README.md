@@ -53,6 +53,7 @@ supabase/
   functions/
     send-proximity-notification/   called by the database trigger; sends via FCM HTTP v1
     send-notification-from-app/    called by the app after a report is submitted
+docs/                        setup, notifications and troubleshooting guides
 android/  ios/  web/  ...    platform projects
 ```
 
@@ -122,6 +123,12 @@ flutter run
 ```
 
 On an Android emulator, use an **x86_64** system image. If the build tries to target 32-bit x86, run with `--target-platform=android-x64`.
+
+## Documentation
+
+- [docs/SETUP.md](docs/SETUP.md): full environment, Firebase, Google sign-in, Maps and Supabase setup
+- [docs/NOTIFICATIONS.md](docs/NOTIFICATIONS.md): how proximity notifications work, plus testing and debugging
+- [docs/TROUBLESHOOTING.md](docs/TROUBLESHOOTING.md): build and emulator problems and their fixes
 
 ## Security
 

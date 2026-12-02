@@ -1,0 +1,123 @@
+# Setup guide
+
+Everything needed to build Lori and run its backend. The [README](../README.md) has the short version.
+
+## 1. Development environment
+
+| Tool | Version |
+|---|---|
+| Flutter SDK | 3.27 or newer |
+| JDK | 17 |
+| Android Studio | Latest stable, with the Android SDK and command-line tools |
+| Android NDK | 27.0.12077973 (Gradle downloads it automatically) |
+| Node.js | Any current LTS, for `npx supabase` |
+
+Accept the Android SDK licenses once:
+
+```bash
+flutter doctor --android-licenses
+```
+
+### Emulator
+
+Create the virtual device in Android Studio (**Tools → Device Manager**) with an **x86_64** system image. Flutter no longer supports 32-bit x86 images.
+
+## 2. App configuration
+
+### `.env`
+
+Copy `.env.example` to `.env`. The app reads:
+
+| Variable | Used for |
+|---|---|
+| `SUPABASE_URL`, `SUPABASE_ANON_KEY` | Supabase client (`lib/main.dart`) |
+| `FIREBASE_API_KEY`, `FIREBASE_APP_ID`, `FIREBASE_MESSAGING_SENDER_ID`, `FIREBASE_PROJECT_ID` | Firebase initialisation on Android |
+| `PLACES_API_KEY` | Place search (`location_provider.dart`) |
+
+`.env` is listed as a Flutter asset, so it ends up inside the built app. Keep server secrets out of it.
+
+### Firebase
+
+1. In the Firebase console, add an Android app with package name `com.togetherthough.lori` (or your own).
+2. Download `google-services.json` into `android/app/`. The file is gitignored.
+3. If you use a different Firebase project, run `flutterfire configure` to regenerate `lib/firebase_options.dart` and `ios/Runner/GoogleService-Info.plist`.
+
+### Google sign-in
+
+Without the right SHA-1 fingerprint, Google sign-in falls back to a web form instead of the native account picker.
+
+1. Get the debug SHA-1:
+
+   ```bash
+   cd android
+   ./gradlew signingReport        # Windows: .\gradlew.bat signingReport
+   ```
+
+2. Firebase console → Project settings → your Android app → **Add fingerprint**, then paste the SHA-1.
+3. Google Cloud console → APIs & Services → Credentials: check that the Android OAuth client has the same package name and SHA-1.
+4. Download the updated `google-services.json`, uninstall the app and run it again.
+
+The web client ID used for the Supabase ID-token exchange is set in `lib/app/data/repositories/auth_repository_impl.dart` (`serverClientId`).
+
+### Google Maps
+
+- Android: `android/app/src/main/res/values/maps_api.xml` (`google_maps_key`)
+- iOS: `ios/Runner/AppDelegate.swift` (`GMSServices.provideAPIKey`)
+
+Restrict each key in Google Cloud to the app (package name + SHA-1 on Android, bundle ID on iOS) and to the Maps SDKs.
+
+## 3. Supabase backend
+
+### Link the project and apply migrations
+
+```bash
+npm install
+npx supabase login
+npx supabase link --project-ref <your-project-ref>
+npx supabase db push
+```
+
+- The `reports` and `favourite_places` tables were first created in the dashboard, so the migrations expect them to exist. On a fresh project, create them first, for example by dumping the schema from an existing project with `npx supabase db dump`.
+- Many early migrations are superseded trigger experiments. Later migrations drop them, and the current trigger is `handle_new_report_for_notification()`, defined in `20250713120933_add_logging_to_trigger_again.sql`.
+- That trigger posts to a hardcoded Edge Function URL. Change it to `https://<your-project-ref>.supabase.co/functions/v1/send-proximity-notification`.
+
+### Edge Function secrets
+
+`send-proximity-notification` needs a Firebase service account to call FCM HTTP v1:
+
+1. Firebase console → Project settings → **Service accounts** → **Generate new private key**. Keep the JSON file private and never commit it.
+2. Base64-encode the JSON. Plain JSON tends to lose its quotes when passed through PowerShell:
+
+   ```powershell
+   $json = Get-Content -Raw path\to\service-account.json
+   [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes($json))
+   ```
+
+3. Set the secrets:
+
+   ```bash
+   npx supabase secrets set FIREBASE_PROJECT_ID="<firebase-project-id>"
+   npx supabase secrets set FIREBASE_SERVICE_ACCOUNT_KEY_BASE64="<base64 string>"
+   ```
+
+The function finds the project URL and service-role key through `PROJECT_URL` / `SERVICE_ROLE_KEY` if you set them, otherwise through Supabase's built-in `SUPABASE_URL` / `SUPABASE_SERVICE_ROLE_KEY`.
+
+`send-notification-from-app` expects `PROJECT_URL`, `SERVICE_ROLE_KEY` and `FCM_SERVER_KEY`. It uses the legacy FCM API, which Google has retired, so it can't deliver notifications any more.
+
+### Deploy the functions
+
+```bash
+npx supabase functions deploy send-proximity-notification --no-verify-jwt
+npx supabase functions deploy send-notification-from-app
+```
+
+`--no-verify-jwt` lets the database trigger call the function without a user token. It also means anyone who knows the URL can call it.
+
+## 4. Build and run
+
+```bash
+flutter clean
+flutter run
+```
+
+If Gradle tries to build for 32-bit x86, add `--target-platform=android-x64`. In Android Studio, put it under **Run → Edit Configurations → Additional run args**. In VS Code, add it to `args` in `.vscode/launch.json`.
