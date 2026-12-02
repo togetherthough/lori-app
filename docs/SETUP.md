@@ -61,8 +61,8 @@ The web client ID used for the Supabase ID-token exchange is set in `lib/app/dat
 
 ### Google Maps
 
-- Android: `android/app/src/main/res/values/maps_api.xml` (`google_maps_key`)
-- iOS: `ios/Runner/AppDelegate.swift` (`GMSServices.provideAPIKey`)
+- Android: `MAPS_API_KEY=...` in `android/local.properties` (gitignored; injected into the manifest by `android/app/build.gradle.kts`)
+- iOS: `MAPS_API_KEY = ...` in `ios/Flutter/Secrets.xcconfig` (gitignored; read through the `GMSApiKey` entry in `Info.plist`)
 
 Restrict each key in Google Cloud to the app (package name + SHA-1 on Android, bundle ID on iOS) and to the Maps SDKs.
 

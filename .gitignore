@@ -53,3 +53,10 @@ supabase/.temp/
 
 # Local test data
 reports/
+
+# Firebase / Google config with API keys (generate locally, see README)
+lib/firebase_options.dart
+ios/Runner/GoogleService-Info.plist
+macos/Runner/GoogleService-Info.plist
+android/app/src/main/res/values/maps_api.xml
+ios/Flutter/Secrets.xcconfig

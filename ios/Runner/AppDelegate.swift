@@ -10,8 +10,11 @@ import FirebaseMessaging
     _ application: UIApplication,
     didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]?
   ) -> Bool {
-    // Provide your Google Maps API key here.
-    GMSServices.provideAPIKey("YOUR_GOOGLE_API_KEY")
+    // Google Maps API key
+    // Read from Info.plist (GMSApiKey), which gets it from ios/Flutter/Secrets.xcconfig.
+    if let mapsKey = Bundle.main.object(forInfoDictionaryKey: "GMSApiKey") as? String, !mapsKey.isEmpty {
+      GMSServices.provideAPIKey(mapsKey)
+    }
 
     FirebaseApp.configure()
 

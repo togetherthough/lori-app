@@ -41,7 +41,7 @@ Each user's FCM token is stored in the `profiles` table when they sign in. When 
 ```
 lib/
   main.dart                  entry point: loads .env, starts Firebase and Supabase, sets up routing
-  firebase_options.dart      FlutterFire configuration
+  firebase_options.dart      FlutterFire configuration (generated locally, gitignored)
   app/
     core/                    service locator (dependency wiring)
     data/                    Supabase repositories and services
@@ -91,8 +91,8 @@ Copy `.env.example` to `.env` and fill it in:
 ### 3. Firebase and Google Maps
 
 - Download `google-services.json` from the Firebase console into `android/app/` (it is gitignored).
-- To use your own Firebase project instead of the original one, run `flutterfire configure` to regenerate `lib/firebase_options.dart` and `ios/Runner/GoogleService-Info.plist`.
-- Put your Maps key in `android/app/src/main/res/values/maps_api.xml` (Android) and `ios/Runner/AppDelegate.swift` (iOS).
+- Run `flutterfire configure` to generate `lib/firebase_options.dart` and `ios/Runner/GoogleService-Info.plist` for your Firebase project (both are gitignored).
+- Put your Maps keys in gitignored local files: `MAPS_API_KEY=...` in `android/local.properties` (Android) and `MAPS_API_KEY = ...` in `ios/Flutter/Secrets.xcconfig` (iOS).
 - For Google sign-in on Android, add your debug SHA-1 (`cd android && ./gradlew signingReport`) to the Android app in the Firebase console.
 
 ### 4. Supabase backend
