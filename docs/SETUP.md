@@ -40,8 +40,8 @@ Copy `.env.example` to `.env`. The app reads:
 ### Firebase
 
 1. In the Firebase console, add an Android app with package name `com.togetherthough.lori` (or your own).
-2. Download `google-services.json` into `android/app/`. The file is gitignored.
-3. If you use a different Firebase project, run `flutterfire configure` to regenerate `lib/firebase_options.dart` and `ios/Runner/GoogleService-Info.plist`.
+2. Copy its API key, app ID, sender ID and project ID into the `FIREBASE_*` values in `.env`. `lib/main.dart` initialises Firebase from these, so no generated `firebase_options.dart` is needed.
+3. Optionally download `google-services.json` into `android/app/` (gitignored). The Google Services Gradle plugin is applied only when the file exists.
 
 ### Google sign-in
 
@@ -58,7 +58,7 @@ Without the right SHA-1 fingerprint, Google sign-in falls back to a web form ins
 3. Google Cloud console → APIs & Services → Credentials: check that the Android OAuth client has the same package name and SHA-1.
 4. Download the updated `google-services.json`, uninstall the app and run it again.
 
-The web client ID used for the Supabase ID-token exchange is set in `lib/app/data/repositories/auth_repository_impl.dart` (`serverClientId`).
+The web client ID used for the Supabase ID-token exchange comes from `GOOGLE_WEB_CLIENT_ID` in `.env`.
 
 ### Google Maps
 
@@ -78,9 +78,17 @@ npx supabase link --project-ref <your-project-ref>
 npx supabase db push
 ```
 
-- The `reports` and `favourite_places` tables were first created in the dashboard, so the migrations expect them to exist. On a fresh project, create them first, for example by dumping the schema from an existing project with `npx supabase db dump`.
-- Many early migrations are superseded trigger experiments. Later migrations drop them, and the current trigger is `handle_new_report_for_notification()`, defined in `20250713120933_add_logging_to_trigger_again.sql`.
-- That trigger posts to a hardcoded Edge Function URL. Change it to `https://<your-project-ref>.supabase.co/functions/v1/send-proximity-notification`.
+- `20250713000000_initial_schema.sql` creates the `reports` and `favourite_places` tables, PostGIS and their RLS policies, so a fresh project needs nothing created by hand.
+- Users can read only their own rows in `reports`. The map reads everyone's reports from the `public_reports` view (`20261203110000_hide_reporter_identity.sql`), which leaves out `user_id` and `filing_location`, so nobody can see who filed a report or where the reporter was standing.
+- Many early migrations are superseded trigger experiments. Later migrations drop them; the current trigger is `handle_new_report_for_notification()`, finalised in `20261203100000_fresh_install_fixes.sql`.
+- The trigger reads the project URL from a Vault secret. Set it once in the SQL editor:
+
+  ```sql
+  select vault.create_secret('https://<your-project-ref>.supabase.co', 'project_url');
+  ```
+
+  Without it, reports still save, and the trigger writes a note to `notification_trigger_logs` instead of calling the Edge Function.
+- On a project that already ran the older migrations, use `npx supabase db push --include-all` to apply the newly added baseline; every step is guarded.
 
 ### Edge Function secrets
 

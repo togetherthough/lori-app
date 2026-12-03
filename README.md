@@ -41,7 +41,6 @@ Each user's FCM token is stored in the `profiles` table when they sign in. When 
 ```
 lib/
   main.dart                  entry point: loads .env, starts Firebase and Supabase, sets up routing
-  firebase_options.dart      FlutterFire configuration (generated locally, gitignored)
   app/
     core/                    service locator (dependency wiring)
     data/                    Supabase repositories and services
@@ -77,7 +76,13 @@ npm install
 
 ### 2. Create your `.env`
 
-Copy `.env.example` to `.env` and fill it in:
+The build fails without this file, because it is bundled as an asset. Copy the template and fill it in:
+
+```bash
+cp .env.example .env        # Windows PowerShell: Copy-Item .env.example .env
+```
+
+
 
 | Variable | Where to find it |
 |---|---|
@@ -91,10 +96,10 @@ Copy `.env.example` to `.env` and fill it in:
 
 ### 3. Firebase and Google Maps
 
-- Download `google-services.json` from the Firebase console into `android/app/` (it is gitignored).
-- Run `flutterfire configure` to generate `lib/firebase_options.dart` and `ios/Runner/GoogleService-Info.plist` for your Firebase project (both are gitignored).
-- Put your Maps keys in gitignored local files: `MAPS_API_KEY=...` in `android/local.properties` (Android) and `MAPS_API_KEY = ...` in `ios/Flutter/Secrets.xcconfig` (iOS). The same iOS file also needs `GOOGLE_REVERSED_CLIENT_ID = ...` (the `REVERSED_CLIENT_ID` from `GoogleService-Info.plist`) for Google sign-in.
-- For Google sign-in on Android, add your debug SHA-1 (`cd android && ./gradlew signingReport`) to the Android app in the Firebase console.
+- Firebase is initialised from the `FIREBASE_*` values in `.env`, so no generated config files are needed to build. `google-services.json` in `android/app/` is optional; the Google Services Gradle plugin is applied only when it is present.
+- Put your Maps keys in gitignored local files: `MAPS_API_KEY=...` in `android/local.properties` (Android; Flutter creates this file on the first `flutter pub get`) and `MAPS_API_KEY = ...` in `ios/Flutter/Secrets.xcconfig` (iOS). The same iOS file also needs `GOOGLE_REVERSED_CLIENT_ID = ...` for Google sign-in. Without a Maps key the app still runs, but the map stays blank.
+- For Google sign-in on Android, add your debug SHA-1 (`cd android && ./gradlew signingReport`) to the Android app in the Firebase console. Email and password sign-in works without this.
+- On iOS, use the values of your Firebase **iOS** app in `.env` (`FIREBASE_APP_ID` and `FIREBASE_API_KEY` differ per platform).
 
 ### 4. Supabase backend
 
@@ -102,8 +107,19 @@ Copy `.env.example` to `.env` and fill it in:
 npx supabase login
 npx supabase link --project-ref <your-project-ref>
 npx supabase db push
+```
 
-# Edge Function secrets
+The migrations create the whole schema on a brand-new project (tables, PostGIS, Row Level Security, the profile and notification triggers).
+
+Then tell the notification trigger where your project lives. In the Supabase SQL editor, run once:
+
+```sql
+select vault.create_secret('https://<your-project-ref>.supabase.co', 'project_url');
+```
+
+Push notifications also need the Edge Function and its secrets:
+
+```bash
 npx supabase secrets set FIREBASE_PROJECT_ID="<firebase-project-id>"
 npx supabase secrets set FIREBASE_SERVICE_ACCOUNT_KEY_BASE64="<base64 of the service-account JSON>"
 
@@ -113,8 +129,8 @@ npx supabase functions deploy send-notification-from-app
 
 Notes:
 
-- The `reports` and `favourite_places` tables were originally created in the Supabase dashboard, so the migrations expect them to exist. For a fresh project, copy the schema from an existing one with `npx supabase db dump`.
-- The notification trigger has the Edge Function URL hardcoded (migration `20250713120933`). Point it at your own project ref.
+- Sign-up with email needs the Email provider enabled (Supabase dashboard → Authentication → Providers). For quick local testing you can turn off **Confirm email** there.
+- Already have a project that was set up before the baseline migration existed? Run `npx supabase db push --include-all`. Every older migration is guarded, so this only adds what is missing.
 - `send-notification-from-app` relies on the legacy FCM server-key API, which Google has retired. Notifications are delivered by `send-proximity-notification`, which uses FCM HTTP v1.
 
 ### 5. Run
@@ -122,6 +138,8 @@ Notes:
 ```bash
 flutter run
 ```
+
+If a required `.env` value is missing, the app opens a screen that lists what to fill in instead of crashing.
 
 On an Android emulator, use an **x86_64** system image. If the build tries to target 32-bit x86, run with `--target-platform=android-x64`.
 
@@ -133,6 +151,7 @@ On an Android emulator, use an **x86_64** system image. If the build tries to ta
 
 ## Security
 
+- Reporters stay anonymous to other users: the map reads from the `public_reports` view, which hides who filed each report and where they were when they filed it. Users can read their own full reports only.
 - The Firebase config, Google Maps keys and the Supabase anon key ship inside the app and are public by design. They're protected by Row Level Security, Firebase rules and API-key restrictions (limit the Maps keys to this app's package name / bundle ID and to the Maps SDKs).
 - Keep the Supabase secret key out of the code: set it with `npx supabase secrets set` and read it inside Edge Functions only.
 

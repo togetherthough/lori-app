@@ -85,7 +85,7 @@ limit 10;
 | Symptom | Likely cause |
 |---|---|
 | No rows in `notification_trigger_logs` | Trigger missing; run `npx supabase db push` |
-| `net._http_response` shows 404 | Wrong project ref in the trigger's hardcoded URL |
+| `net._http_response` shows 404 | Wrong `project_url` Vault secret (see docs/SETUP.md) |
 | `No FCM token found for user` | Profile has no token: sign in again and wait a few seconds |
 | Place is never in range | `favourite_places.latitude/longitude` is null |
 | `FIREBASE_PROJECT_ID or FIREBASE_SERVICE_ACCOUNT_KEY not set` | Edge Function secrets missing |

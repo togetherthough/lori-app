@@ -23,6 +23,16 @@ Future<void> main() async {
   // Load environment variables
   await dotenv.load(fileName: '.env');
 
+  // Stop early with a readable message if .env hasn't been filled in.
+  final missingKeys = _requiredEnvKeys.where((key) {
+    final value = dotenv.env[key]?.trim() ?? '';
+    return value.isEmpty || value.contains('your-') || value.contains('000000000000');
+  }).toList();
+  if (missingKeys.isNotEmpty) {
+    runApp(_ConfigErrorApp(missingKeys: missingKeys));
+    return;
+  }
+
   // Manually initialize Firebase to resolve conflict with Google Maps
   await Firebase.initializeApp(
     options: FirebaseOptions(
@@ -132,4 +142,57 @@ Future<void> main() async {
             child: LoriApp(router: router),
     ),
   );
+}
+
+const _requiredEnvKeys = [
+  'SUPABASE_URL',
+  'SUPABASE_ANON_KEY',
+  'FIREBASE_API_KEY',
+  'FIREBASE_APP_ID',
+  'FIREBASE_MESSAGING_SENDER_ID',
+  'FIREBASE_PROJECT_ID',
+];
+
+/// Shown instead of the app when required values in `.env` are missing.
+class _ConfigErrorApp extends StatelessWidget {
+  const _ConfigErrorApp({required this.missingKeys});
+
+  final List<String> missingKeys;
+
+  @override
+  Widget build(BuildContext context) {
+    return MaterialApp(
+      debugShowCheckedModeBanner: false,
+      home: Scaffold(
+        body: SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.all(24),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Text(
+                  'Lori is not configured yet',
+                  style: TextStyle(fontSize: 22, fontWeight: FontWeight.bold),
+                ),
+                const SizedBox(height: 16),
+                const Text(
+                  'Fill in these values in the .env file at the project root '
+                  '(copy .env.example if you have not), then rebuild the app:',
+                ),
+                const SizedBox(height: 12),
+                for (final key in missingKeys)
+                  Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 2),
+                    child: Text('• $key',
+                        style: const TextStyle(fontFamily: 'monospace')),
+                  ),
+                const SizedBox(height: 16),
+                const Text('See README.md → Getting started.'),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
 }
