@@ -124,7 +124,8 @@ class SupabaseReportRepository implements ReportRepository {
   Future<List<Report>> getAllReports() async {
     debugPrint('[SupabaseReportRepository] Fetching all reports...');
     try {
-      final response = await _supabase.from('reports').select();
+      // public_reports omits the reporter's user_id and filing_location.
+      final response = await _supabase.from('public_reports').select();
 
       if (response.isEmpty) {
         debugPrint('[SupabaseReportRepository] No reports found.');

@@ -145,7 +145,8 @@ class ApiServiceImpl implements ApiService {
   @override
   Future<List<Report>> getAllReports() async {
     try {
-      final response = await _supabaseClient.from('reports').select();
+      // public_reports omits the reporter's user_id and filing_location.
+      final response = await _supabaseClient.from('public_reports').select();
 
       final reports = response.map((json) => Report.fromJson(json)).toList();
       return reports;
